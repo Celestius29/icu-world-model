@@ -17,12 +17,19 @@ class GRUEncoder(nn.Module):
         self.layers, self.hidden = layers, hidden
         self.init = mlp(static_dim, hidden, hidden * layers, layers=2)
         self.inp = nn.Linear(INPUT_DIM, hidden)
-        self.gru = nn.GRU(hidden, hidden, num_layers=layers, batch_first=True,
-                          dropout=dropout if layers > 1 else 0.0)
+        # Stacked single-layer GRUs with explicit inter-layer dropout: same semantics as
+        # nn.GRU(num_layers, dropout), but avoids cuDNN's RNN dropout state, which makes
+        # the process exit with code 127 at shutdown on Windows (torch 2.11 + cu128).
+        self.grus = nn.ModuleList([nn.GRU(hidden, hidden, batch_first=True) for _ in range(layers)])
+        self.drop = nn.Dropout(dropout)
 
     def forward(self, x, m, delta, static):
-        h0 = torch.tanh(self.init(static)).view(-1, self.layers, self.hidden).transpose(0, 1)
-        out, hn = self.gru(self.inp(make_inputs(x, m, delta)), h0.contiguous())
+        h0 = torch.tanh(self.init(static)).view(-1, self.layers, self.hidden)
+        out = self.inp(make_inputs(x, m, delta))
+        for i, gru in enumerate(self.grus):
+            if i > 0:
+                out = self.drop(out)
+            out, hn = gru(out, h0[:, i].unsqueeze(0).contiguous())
         return out, hn[-1]
 
 
