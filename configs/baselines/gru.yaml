@@ -1,0 +1,20 @@
+name: gru
+model: gru
+data: configs/data.yaml
+device: auto
+model_args:
+  horizon: 24
+  hidden: 128
+  layers: 2
+  dropout: 0.1
+  head_hidden: 256
+  locf_skip: true      # head sees last observed value/flag/age; mean = last + offset
+train:
+  batch_size: 64
+  eval_batch_size: 512
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  epochs: 100
+  patience: 10
+  grad_clip: 1.0
+  deterministic: true
