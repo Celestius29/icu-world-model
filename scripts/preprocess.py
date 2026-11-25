@@ -8,6 +8,7 @@ import time
 import yaml
 
 from icuwm.data.pipeline import run
+from icuwm.data.report import write_report
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
@@ -19,4 +20,5 @@ if __name__ == "__main__":
     for name, a in arrays.items():
         print(f"{name:5s} N={len(a['record_id']):5d}  values={a['values'].shape}  "
               f"mortality={a['y_death'].mean():.3f}  obs_rate={a['mask'].mean():.3f}")
-    print(f"done in {time.time() - t0:.0f}s -> {cfg['out_dir']}")
+    write_report(cfg["out_dir"], "docs/data_report.md", cfg.get("context_hours", 24))
+    print(f"done in {time.time() - t0:.0f}s -> {cfg['out_dir']} (report: docs/data_report.md)")
