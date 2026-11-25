@@ -5,7 +5,7 @@
   * GRU baseline: end-to-end GRU classifier on the first 24h (scripts/train.py with
                   configs/mortality_gru.yaml).
 
-Usage:  python scripts/mortality.py --rssm configs/rssm.yaml --gru configs/mortality_gru.yaml --seed 0
+Usage:  python scripts/mortality.py --rssm configs/rssm.yaml configs/rssm_latent.yaml --gru configs/mortality_gru.yaml --seed 0
 """
 import argparse
 from pathlib import Path
@@ -22,7 +22,7 @@ from icuwm.train.utils import load_config, set_seed
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--rssm", default="configs/rssm.yaml")
+    ap.add_argument("--rssm", nargs="+", default=["configs/rssm.yaml"])
     ap.add_argument("--gru", default="configs/mortality_gru.yaml")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--n-boot", type=int, default=1000)
@@ -30,22 +30,24 @@ def main():
     args = ap.parse_args()
     set_seed(args.seed)
 
-    rcfg, gcfg = load_config(args.rssm), load_config(args.gru)
-    dcfg = yaml.safe_load(open(rcfg["data"]))
+    gcfg = load_config(args.gru)
+    dcfg = yaml.safe_load(open(gcfg["data"]))
     proc, c = dcfg["out_dir"], dcfg["context_hours"]
     splits = {s: load_split(proc, s) for s in ("train", "val", "test")}
     rows = []
 
-    rssm, device = load_trained(rcfg, args.seed, c)
-    feats = {}
-    for s, d in splits.items():
-        torch.manual_seed(args.seed)
-        feats[s] = batched(rssm, d, "encode", device, hours=c)
-    probe, val_auc = fit_linear_probe(feats["train"], splits["train"]["y_death"],
-                                      feats["val"], splits["val"]["y_death"], seed=args.seed)
-    p = probe.predict_proba(feats["test"])[:, 1]
-    rows.append({"model": f"{rcfg['name']}_latent_logreg", "seed": args.seed, "val_auroc": val_auc,
-                 **bootstrap_ci(splits["test"]["y_death"], p, args.n_boot, args.seed)})
+    for path in args.rssm:
+        rcfg = load_config(path)
+        rssm, device = load_trained(rcfg, args.seed, c)
+        feats = {}
+        for s, d in splits.items():
+            torch.manual_seed(args.seed)
+            feats[s] = batched(rssm, d, "encode", device, hours=c)
+        probe, val_auc = fit_linear_probe(feats["train"], splits["train"]["y_death"],
+                                          feats["val"], splits["val"]["y_death"], seed=args.seed)
+        p = probe.predict_proba(feats["test"])[:, 1]
+        rows.append({"model": f"{rcfg['name']}_probe", "seed": args.seed, "val_auroc": val_auc,
+                     **bootstrap_ci(splits["test"]["y_death"], p, args.n_boot, args.seed)})
 
     gru, device = load_trained(gcfg, args.seed, c)
     from sklearn.metrics import roc_auc_score

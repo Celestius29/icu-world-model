@@ -15,7 +15,7 @@ from pathlib import Path
 import pandas as pd
 
 HEADLINE = ["mae", "rmse", "nll", "crps", "cover50", "cover90"]
-ORDER = ["mean", "locf", "gru", "transformer", "rssm"]
+ORDER = ["mean", "locf", "gru", "transformer", "rssm_latent", "rssm"]
 
 
 def mean_std(df, keys):

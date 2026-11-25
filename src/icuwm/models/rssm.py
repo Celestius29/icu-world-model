@@ -5,8 +5,16 @@ State s_t = (h_t, z_t): h_t deterministic (GRUCell), z_t stochastic (diagonal Ga
     h_t       = GRUCell([z_{t-1}, a_{t-1}], h_{t-1})          (h_{-1} = f(static), z_{-1} = 0)
     prior     p(z_t | h_t)
     posterior q(z_t | h_t, e_t),   e_t = Embed([x_t * m_t, m_t, delta_t])
-    decoder   p(x_t | h_t, z_t) = N(mu, diag sigma^2) on the 36 target variables,
+    decoder   p(x_t | h_t, z_t, l_{t-1}) = N(mu, diag sigma^2) on the 36 target variables,
               likelihood counted on observed entries only.
+
+Observation memory l_t (``persist_state``, default on): per target variable the last
+observed value, a has-value flag and its age. It is part of the Markov state:
+    filtering:  l_t = update(l_{t-1}, x_t, m_t)   (deterministic; decoder at t sees l_{t-1},
+                                                    so it never sees x_t itself)
+    rollout:    l_t = (last, has, age + 1)          (no observations -> only age grows)
+The decoder mean is last + learned offset. With persist_state=False the decoder sees
+(h_t, z_t) only (the "rssm_latent" ablation).
 
 Training loss (per observed entry, minimised):
     filtering ELBO over all 48 hours:  sum_t [ -log p(x_t|s_t) * m_t ] + beta * sum_t KL_t
@@ -28,7 +36,7 @@ from torch import nn
 from ..data.variables import VAR_INDEX
 from ..train.losses import gaussian_nll_elem, kl_diag_gauss
 from .heads import GaussianHead, mlp
-from .inputs import INPUT_DIM, N_TARGETS, make_inputs, target_slice
+from .inputs import DELTA_SCALE, INPUT_DIM, N_PERSIST, N_TARGETS, make_inputs, target_slice
 
 MIN_STD = 0.1
 
@@ -48,7 +56,8 @@ class RSSM(nn.Module):
                  deter: int = 128, stoch: int = 32, hidden: int = 128, embed: int = 128,
                  beta: float = 1.0, beta_warmup_epochs: int = 10, free_nats: float = 1.0,
                  kl_balance: float = 0.8, lambda_open: float = 1.0, k_train: int = 4,
-                 k_val: int = 16, n_samples: int = 100, use_mechvent_action: bool = False):
+                 k_val: int = 16, n_samples: int = 100, use_mechvent_action: bool = False,
+                 persist_state: bool = True):
         super().__init__()
         self.c, self.h = context_hours, horizon
         self.deter, self.stoch = deter, stoch
@@ -65,7 +74,21 @@ class RSSM(nn.Module):
         self.prior_net = mlp(deter, hidden, 2 * stoch, layers=2)
         self.embed = mlp(INPUT_DIM, hidden, embed, layers=2)
         self.post_net = mlp(deter + embed, hidden, 2 * stoch, layers=2)
-        self.decoder = GaussianHead(deter + stoch, (N_TARGETS,), hidden=hidden)
+        self.persist = persist_state
+        extra = N_PERSIST if persist_state else 0
+        self.decoder = GaussianHead(deter + stoch + extra, (N_TARGETS,), hidden=hidden)
+
+    # ---- observation memory l_t (persist_state) ---------------------------------------
+    @staticmethod
+    def _mem_feats(last, has, age):
+        return torch.cat([last, has, age / DELTA_SCALE], -1)
+
+    def _decode(self, h, z, lfeat):
+        """p(x_t | h_t, z_t[, l_{t-1}]). With memory: mean = last value + learned offset."""
+        if not self.persist:
+            return self.decoder(torch.cat([h, z], -1))
+        mu, lv = self.decoder(torch.cat([h, z, lfeat], -1))
+        return mu + lfeat[..., :N_TARGETS], lv
 
     # ---- schedule -----------------------------------------------------------------
     def set_epoch(self, epoch: int):
@@ -91,24 +114,38 @@ class RSSM(nn.Module):
         h = torch.tanh(self.init_h(s))
         z = x.new_zeros(x.shape[0], self.stoch)
         a_prev = a.new_zeros(x.shape[0], self.act_dim)
-        out = {k: [] for k in ("h", "z", "pm", "plv", "qm", "qlv")}
+        xt_all, mt_all = target_slice(x), target_slice(m)
+        # observation memory: last value / has-value / age, updated *after* decoding hour t
+        last = x.new_zeros(x.shape[0], N_TARGETS)
+        has, age = torch.zeros_like(last), torch.zeros_like(last)
+        keys = ("h", "z", "pm", "plv", "qm", "qlv", "lfeat", "last", "has", "age")
+        out = {k: [] for k in keys}
         for t in range(steps):
             h, (pm, plv) = self._img_step(h, z, a_prev)
             qm, qlv = _dist(self.post_net(torch.cat([h, e[:, t]], -1)))
             z = _sample(qm, qlv)
-            for k, v in zip(out, (h, z, pm, plv, qm, qlv)):
+            age = age + 1.0
+            lfeat = self._mem_feats(last, has, age)          # l_{t-1}: excludes hour t
+            obs = mt_all[:, t] > 0
+            last = torch.where(obs, xt_all[:, t], last)
+            has = torch.where(obs, torch.ones_like(has), has)
+            age = torch.where(obs, torch.zeros_like(age), age)
+            for k, v in zip(keys, (h, z, pm, plv, qm, qlv, lfeat, last, has, age)):
                 out[k].append(v)
             a_prev = a[:, t]
         return {k: torch.stack(v, 1) for k, v in out.items()}
 
-    def rollout(self, h, z, actions, steps: int):
-        """Open-loop prior rollout from (h, z) for `steps` hours -> decoder (mu, logvar)."""
+    def rollout(self, h, z, actions, steps: int, mem):
+        """Open-loop prior rollout from (h, z, l) for `steps` hours -> decoder (mu, logvar).
+        The memory l = (last, has, age) is not updated (no observations); only age grows."""
+        last, has, age = mem
         mus, lvs = [], []
         a_prev = actions[:, 0] if actions.shape[1] else actions.new_zeros(h.shape[0], 0)
         for t in range(steps):
             h, (pm, plv) = self._img_step(h, z, a_prev)
             z = _sample(pm, plv)
-            mu, lv = self.decoder(torch.cat([h, z], -1))
+            age = age + 1.0
+            mu, lv = self._decode(h, z, self._mem_feats(last, has, age))
             mus.append(mu)
             lvs.append(lv)
             if actions.shape[1] > t + 1:
@@ -123,7 +160,8 @@ class RSSM(nn.Module):
         z0 = _sample(post["qm"][:, c - 1].repeat(k, 1), post["qlv"][:, c - 1].repeat(k, 1))
         # actions for hours [C-1, C+H-1): a_{t-1} drives step t
         acts = self._actions(batch)[:, c - 1:c - 1 + self.h].repeat(k, 1, 1)
-        mu, lv = self.rollout(h0, z0, acts, self.h)
+        mem = tuple(post[n][:, c - 1].repeat(k, 1) for n in ("last", "has", "age"))
+        mu, lv = self.rollout(h0, z0, acts, self.h, mem)
         return mu.view(k, b, self.h, -1), lv.view(k, b, self.h, -1)
 
     def _mixture_nll_sum(self, y, m, mu, lv):
@@ -142,7 +180,7 @@ class RSSM(nn.Module):
         y, m = self._targets(batch, 0, T)
         n_obs = m.sum().clamp_min(1.0)
 
-        mu, lv = self.decoder(torch.cat([post["h"], post["z"]], -1))
+        mu, lv = self._decode(post["h"], post["z"], post["lfeat"])
         recon = (gaussian_nll_elem(y, mu, lv) * m).sum()
 
         a = self.kl_balance
