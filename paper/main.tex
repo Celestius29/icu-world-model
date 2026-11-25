@@ -1,0 +1,289 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\definecolor{accent}{HTML}{2A78D6}
+\definecolor{muted}{HTML}{8A8984}
+\newcommand{\vx}{\bm{x}}
+\newcommand{\vm}{\bm{m}}
+\newcommand{\vh}{\bm{h}}
+\newcommand{\vz}{\bm{z}}
+\newcommand{\vl}{\bm{l}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\sg}{\mathrm{sg}}
+
+\title{Remembering What Was Measured: An Observation-Memory State-Space World Model for Probabilistic Forecasting of Irregular ICU Time Series}
+
+% TODO: replace with the real author list and affiliation.
+\author{Author Name\\
+Affiliation\\
+\texttt{email@example.com}}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+World models---learned latent dynamics models that filter observations into a compact state and imagine futures by rolling that state forward---are a natural fit for forecasting patient trajectories, where uncertainty matters as much as the point estimate. We study a recurrent state-space model (RSSM) for the irregularly sampled, mostly missing multivariate time series of intensive care. On the PhysioNet/CinC Challenge 2012 data (8{,}000 stays, 37 variables, about 80\% of hourly cells unobserved), the task is to observe the first 24 hours and forecast hours 25--48 for 36 variables. We find that a standard RSSM is the strongest model on densely sampled vital signs, yet 2--3$\times$ worse than last-observation-carried-forward on sparse laboratory values: its latent state forgets a value measured once, many hours earlier. We fix this by augmenting the Markov state with a deterministic \emph{observation memory} holding each variable's last value, availability and age, which is updated by observations during filtering and frozen during imagination. Trained with a masked filtering ELBO plus an open-loop forecast likelihood, the resulting model achieves the best macro MAE (0.469 $\pm$ 0.001), negative log-likelihood (0.848 $\pm$ 0.010) and CRPS (0.343 $\pm$ 0.001) over three seeds on the held-out set, ahead of Transformer (0.489 / 0.956 / 0.360) and GRU forecasters, with calibrated 90\% intervals. A linear probe on the frozen 24-hour state predicts in-hospital mortality with AUROC 0.800 $\pm$ 0.012, close to a GRU trained end-to-end for that task (0.826 $\pm$ 0.003). Code, configurations and all results are released.
+\end{abstract}
+
+\section{Introduction}
+
+Clinicians reason about where a patient is heading, not only where the patient is. A model that forecasts the next day of vital signs and laboratory values, with honest uncertainty, could support triage, alarm design and treatment planning. Intensive care data make this hard: variables are measured at very different rates (heart rate almost hourly, liver enzymes once a day or never), most cells of an hourly grid are empty, and the future is genuinely uncertain.
+
+\emph{World models}~\cite{ha2018world,hafner2019planet,hafner2020dreamer} offer a principled template. A recurrent state-space model (RSSM) keeps a deterministic memory and a stochastic latent state; an encoder folds each observation into the state (filtering), and a learned prior rolls the state forward without observations (imagination). Sampling many imagined trajectories yields a predictive distribution. The same structure, trained as a sequential variational autoencoder~\cite{kingma2014vae}, has driven sample-efficient reinforcement learning from pixels~\cite{hafner2021dreamerv2,hafner2023dreamerv3}. Here we ask whether it transfers to sparse, irregular clinical time series, and what breaks.
+
+\paragraph{Contributions.}
+\begin{itemize}
+  \item A reproducible benchmark for probabilistic 24-hour forecasting on PhysioNet 2012, with documented cleaning rules, patient-level splits, masked evaluation and proper scoring rules (NLL, CRPS) alongside MAE and interval coverage.
+  \item A diagnosis of a failure mode of latent-only RSSMs on clinical data: excellent on dense vital signs, but 2--3$\times$ worse than persistence on sparse labs, because the latent forgets infrequent measurements.
+  \item An \emph{observation-memory} RSSM that adds each variable's last value, flag and age to the Markov state. It keeps the model a proper state-space world model (the memory is updated by observations and frozen in imagination) and is the best model on every headline metric across three seeds.
+  \item Evidence that the frozen world-model state encodes outcome-relevant information: a linear mortality probe comes within 0.03 AUROC of a supervised end-to-end classifier, provided the probe sees the full state.
+\end{itemize}
+
+\section{Related work}
+
+\paragraph{World models and deep state-space models.}
+Linear-Gaussian state-space models and the Kalman filter~\cite{kalman1960} are the classical template. Deep variants replace the linear maps with neural networks and train with amortised variational inference, e.g.\ VRNN~\cite{chung2015vrnn} and deep Kalman filters / structured inference networks~\cite{krishnan2017structured}. Ha and Schmidhuber~\cite{ha2018world} popularised the term world model; PlaNet~\cite{hafner2019planet} introduced the RSSM with its deterministic and stochastic paths, and Dreamer~\cite{hafner2020dreamer,hafner2021dreamerv2,hafner2023dreamerv3} learned behaviour inside it. MuZero~\cite{schrittwieser2020muzero} instead learns a model of task quantities only. We use the RSSM as a probabilistic forecaster and focus on its state design for irregular data.
+
+\paragraph{Irregular clinical time series.}
+GRU-D~\cite{che2018grud} feeds masks and time since the last observation and decays toward empirical means; latent ODEs~\cite{rubanova2019latentode} model continuous-time dynamics; attention-based models such as mTAN~\cite{shukla2021mtan} and STraTS~\cite{tipirneni2022strats} handle irregular sampling directly. Most of this work targets classification (e.g.\ mortality on PhysioNet 2012~\cite{silva2012physionet}) or interpolation. We study multi-step probabilistic forecasting and evaluate the full predictive distribution with proper scoring rules~\cite{gneiting2007scoring}.
+
+\section{Data and task}
+\label{sec:data}
+
+\paragraph{Cohort.}
+We use the PhysioNet/CinC Challenge 2012 data~\cite{silva2012physionet,goldberger2000physionet}: 8{,}000 adult ICU stays (sets A and B, 4{,}000 each), each with up to 48 hours of 37 time-varying variables, five static descriptors (age, gender, height, weight, ICU type) and in-hospital mortality (14\%). Set A is split at the patient level into training (3{,}200) and validation (800) sets, stratified by mortality; set B (4{,}000) is the held-out test set and is used only for final evaluation.
+
+\paragraph{Preprocessing.}
+Observations are binned into 48 hourly bins (mean within an hour; urine output summed; mechanical ventilation as a 0/1 indicator). Clearly invalid values become missing and are never corrected; examples include zeros in blood pressure and heart rate, pH outside $[6.5, 8.0]$ (raw values up to 735) and temperature outside $[25, 45]$\,$^\circ$C (raw values down to $-17.8$). Every rule is configured in one file and logged with counts. After cleaning, 79.8\% of hourly cells are missing, ranging from 9.9\% for heart rate to 99.8\% for cholesterol. Heavy-tailed labs are $\log(1{+}x)$-transformed, and every variable is z-scored with statistics from observed training cells only. Each model receives, per hour, the normalised value (0 if missing), the mask $m_{t,d}$ and the hours since the last observation $\delta_{t,d}$~\cite{che2018grud}.
+
+\paragraph{Task.}
+Given hours 0--23 and the static features, forecast hours 24--47 (``hours 25--48'') for the 36 target variables; mechanical ventilation is an input only, since it is constant when recorded. All metrics are computed on observed target cells only.
+
+\section{Method}
+\label{sec:method}
+
+\subsection{Recurrent state-space model}
+Let $\vx_t\in\mathbb{R}^{37}$ be the hour-$t$ values, $\vm_t$ the mask and $\bm{\delta}_t$ the time since last observation. The RSSM keeps a deterministic state $\vh_t\in\mathbb{R}^{128}$ and a stochastic state $\vz_t\in\mathbb{R}^{32}$:
+\begin{align}
+  \vh_t &= \mathrm{GRU}\big(\vh_{t-1}, [\vz_{t-1}, \bm{a}_{t-1}]\big), & \vh_{-1} &= \tanh(\mathrm{MLP}(\bm{s})),\ \vz_{-1}=\bm{0},\\
+  p_\theta(\vz_t\mid\vh_t) &= \mathcal{N}\big(\bm{\mu}^p_t, \mathrm{diag}(\bm{\sigma}^p_t)^2\big), & \bm{e}_t &= \mathrm{MLP}\big([\vx_t\odot\vm_t, \vm_t, \bm{\delta}_t/48]\big),\\
+  q_\phi(\vz_t\mid\vh_t,\bm{e}_t) &= \mathcal{N}\big(\bm{\mu}^q_t, \mathrm{diag}(\bm{\sigma}^q_t)^2\big),
+\end{align}
+where $\bm{s}$ are the static features with their missingness flags and $\bm{a}_t$ is an optional action input (unused here). Standard deviations are $\mathrm{softplus}(\cdot)+0.1$.
+
+\subsection{Observation memory}
+A latent-only decoder $p(\vx_t\mid\vh_t,\vz_t)$ must carry every infrequent lab value through $\vh$ and $\vz$ for many hours. We instead add a deterministic \emph{observation memory} $\vl_t=(\bm{v}_t, \bm{b}_t, \bm{\tau}_t)$ to the state: for each target variable, the last observed (normalised) value $\bm{v}_t$, a has-been-observed flag $\bm{b}_t$ and the age $\bm{\tau}_t$ of that value in hours. It evolves as
+\begin{align}
+  \text{filter:}\ & \bm{v}_t = \vm_t\odot\vx_t + (1-\vm_t)\odot\bm{v}_{t-1}, && \bm{b}_t=\max(\bm{b}_{t-1},\vm_t), && \bm{\tau}_t=(1-\vm_t)\odot(\bm{\tau}_{t-1}+1),\\
+  \text{imagine:}\ & \bm{v}_t = \bm{v}_{t-1}, && \bm{b}_t=\bm{b}_{t-1}, && \bm{\tau}_t=\bm{\tau}_{t-1}+1,
+\end{align}
+where $\odot$ is elementwise and $\vm_t$ is restricted to the 36 targets.
+The decoder at hour $t$ reads the memory \emph{before} hour $t$ is observed, with its age advanced to hour $t$, $\tilde{\vl}_t=(\bm{v}_{t-1},\bm{b}_{t-1},\bm{\tau}_{t-1}+1)$, so it can never copy $\vx_t$ (a unit test checks this):
+\begin{equation}
+  p_\theta(\vx_t\mid\vh_t,\vz_t,\tilde{\vl}_t) = \mathcal{N}\Big(\bm{b}_{t-1}\odot\bm{v}_{t-1} + \bm{\mu}_\theta(\vh_t,\vz_t,\tilde{\vl}_t),\ \mathrm{diag}\,\bm{\sigma}^2_\theta(\vh_t,\vz_t,\tilde{\vl}_t)\Big),
+\end{equation}
+with the log-variance smoothly bounded to $[-6, 4]$. The full state $(\vh_t,\vz_t,\vl_t)$ is Markov: given it, the past adds no information. The memory supplies, as part of the state, the same information that persistence features give the GRU and Transformer baselines (Section~\ref{sec:setup}). Figure~\ref{fig:model} summarises the model.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=0.55cm and 0.9cm,
+  box/.style={draw=muted, rounded corners=3pt, minimum width=1.25cm, minimum height=0.62cm, font=\small, align=center},
+  hot/.style={box, draw=accent, fill=accent!12, line width=0.9pt},
+  mem/.style={box, fill=black!5},
+  arr/.style={-{Stealth[length=5pt]}, draw=muted, line width=0.6pt}]
+  % filtering steps
+  \node[box] (x1) {$\vx_{t-1}$};
+  \node[box, below=of x1] (z1) {$\vz_{t-1}\!\sim\! q$};
+  \node[box, below=of z1] (h1) {$\vh_{t-1}$};
+  \node[mem, below=of h1] (l1) {$\vl_{t-1}$};
+  \node[box, right=of x1] (x2) {$\vx_{t}$};
+  \node[box, below=of x2] (z2) {$\vz_{t}\!\sim\! q$};
+  \node[box, below=of z2] (h2) {$\vh_{t}$};
+  \node[mem, below=of h2] (l2) {$\vl_{t}$};
+  % imagination steps
+  \node[hot, right=1.5cm of x2] (x3) {$\hat{\vx}_{t+1}$};
+  \node[box, below=of x3] (z3) {$\vz_{t+1}\!\sim\! p$};
+  \node[box, below=of z3] (h3) {$\vh_{t+1}$};
+  \node[mem, below=of h3] (l3) {$\vl_{t+1}$};
+  \node[hot, right=of x3] (x4) {$\hat{\vx}_{t+2}$};
+  \node[box, below=of x4] (z4) {$\vz_{t+2}\!\sim\! p$};
+  \node[box, below=of z4] (h4) {$\vh_{t+2}$};
+  \node[mem, below=of h4] (l4) {$\vl_{t+2}$};
+  % arrows: deterministic path and stochastic feedback
+  \foreach \a/\b in {h1/h2,h2/h3,h3/h4} \draw[arr] (\a) -- (\b);
+  \foreach \a/\b in {z1/h2,z2/h3,z3/h4} \draw[arr] (\a.east) -- (\b.north west);
+  \foreach \h/\z in {h1/z1,h2/z2,h3/z3,h4/z4} \draw[arr] (\h) -- (\z);
+  % filtering: observation into posterior and memory
+  \draw[arr] (x1) -- (z1); \draw[arr] (x2) -- (z2);
+  \draw[arr] (l1) -- (l2); \draw[arr, dashed] (l2) -- node[below, font=\scriptsize]{frozen} (l3); \draw[arr, dashed] (l3) -- (l4);
+  \draw[arr] (x2.east) to[bend left=12] (l2.east);
+  % imagination: decode from state and memory
+  \draw[arr] (z3) -- (x3); \draw[arr] (z4) -- (x4);
+  \draw[arr] (l2.east) to[bend right=25] (x3.west);
+  \draw[arr] (l3.east) to[bend right=25] (x4.west);
+  % backgrounds
+  \begin{scope}[on background layer]
+    \node[fill=black!4, rounded corners=4pt, fit=(x1)(l2), inner sep=6pt, label={[font=\small]above:filtering (hours 0--23)}] {};
+    \node[fill=accent!5, draw=accent!60, dashed, rounded corners=4pt, fit=(x3)(l4), inner sep=6pt, label={[font=\small]above:imagination (hours 24--47)}] {};
+  \end{scope}
+\end{tikzpicture}
+\caption{The observation-memory RSSM. During filtering (grey), each observation updates the posterior over $\vz_t$ and the memory $\vl_t$ (last value, flag and age per variable). During imagination (blue), $\vz_t$ is sampled from the learned prior, the memory is frozen apart from its age, and the decoder predicts an offset from the remembered value.}
+\label{fig:model}
+\end{figure}
+
+\subsection{Training objective}
+For a sequence of $T=48$ hours with $N$ observed target cells, the filtering ELBO with KL balancing~\cite{hafner2021dreamerv2} and free nats~\cite{hafner2019planet} is
+\begin{equation}
+  \mathcal{L}_{\text{ELBO}} = \frac{1}{N}\sum_{t=1}^{T}\Big[\sum_{d} m_{t,d}\,\big(-\log p_\theta(x_{t,d}\mid\cdot)\big) + \beta\,\mathrm{KL}^{\text{bal}}_t\Big],
+\end{equation}
+\begin{equation}
+  \mathrm{KL}^{\text{bal}}_t = \alpha\max\!\big(\nu, \KL(\sg(q_t)\,\|\,p_t)\big) + (1-\alpha)\max\!\big(\nu, \KL(q_t\,\|\,\sg(p_t))\big),
+\end{equation}
+with $\alpha=0.8$, $\nu=1$ nat per step, and $\beta$ warmed up linearly from 0 to 1 over 10 epochs. Because the ELBO only trains one-step predictions anchored by the posterior, we add an \emph{open-loop} term that matches the evaluation: filter hours 0--23, draw $K=4$ independent posterior samples of $\vz_{23}$, roll each forward with the prior for 24 hours, and score the resulting $K$-component mixture on the $N_f$ observed future cells:
+\begin{equation}
+  \mathcal{L}_{\text{open}} = -\frac{1}{N_f}\sum_{t=24}^{47}\sum_{d} m_{t,d}\,\log\frac{1}{K}\sum_{k=1}^{K}\mathcal{N}\big(x_{t,d};\,\mu^{(k)}_{t,d},\sigma^{(k)2}_{t,d}\big),\qquad \mathcal{L}=\mathcal{L}_{\text{ELBO}}+\lambda\,\mathcal{L}_{\text{open}},\ \lambda=1.
+\end{equation}
+At test time we draw $S=100$ rollouts and treat the forecast as an equally weighted mixture of their Gaussians.
+
+\section{Experimental setup}
+\label{sec:setup}
+
+\paragraph{Baselines.}
+\emph{Mean}: per-variable training mean and variance of the forecast window. \emph{LOCF}: the last value observed in hours 0--23 (falling back to the mean), with per-horizon residual variances fitted on training data and shrunk toward a pooled per-variable variance (pseudo-count 30). \emph{GRU}~\cite{cho2014gru}: a 2-layer, 128-unit GRU over $[\vx\odot\vm,\vm,\bm{\delta}]$ with static features setting $\vh_0$, followed by a direct 24-step Gaussian head. \emph{Transformer}~\cite{vaswani2017attention}: a 2-layer encoder over 24 hourly tokens plus a static token, and a 2-layer decoder with 24 learned horizon queries. Both neural baselines receive a persistence skip (the last value, flag and age of each target) and predict an offset from the last value; without it, the GRU was worse than LOCF on sparse labs (macro MAE 0.656 vs.\ 0.521 on validation). \emph{RSSM (latent only)}: our model without the memory. All neural models are trained with masked Gaussian NLL (or the objective above).
+
+\paragraph{Training.}
+AdamW~\cite{loshchilov2019adamw} (weight decay $10^{-4}$), batch size 64, gradient clipping, early stopping on validation forecast NLL (patience 10 for baselines, 15 for RSSMs). Learning rates: $10^{-3}$ (GRU, RSSM) and $5\cdot10^{-4}$ (Transformer). Model sizes: GRU 755k, Transformer 727k, RSSM 262k parameters. Each model is trained with seeds 0, 1 and 2; we report mean $\pm$ standard deviation. An RSSM epoch takes about 22\,s on a laptop GPU (RTX 5070).
+
+\paragraph{Metrics.}
+On observed target cells of hours 25--48, in normalised units: MAE, RMSE, Gaussian NLL (exact mixture NLL for the RSSM), CRPS (closed form for Gaussians, sample-based for mixtures~\cite{gneiting2007scoring}), and empirical coverage of central 50\% and 90\% intervals. \emph{Macro} averages first average within each variable, then across the 36 variables; \emph{micro} averages pool all observed cells. For mortality, we freeze each RSSM, extract its filtered state after hour 23 and fit an $\ell_2$-regularised logistic regression on training patients (regularisation chosen on validation AUROC), compared with a GRU classifier trained end-to-end on hours 0--23.
+
+\section{Results}
+\label{sec:results}
+
+\begin{table}[t]
+\centering
+\caption{Forecasting hours 25--48 on the held-out set (set B, 4{,}000 patients), normalised units. Mean $\pm$ std over 3 seeds (Mean and LOCF are deterministic). Coverage should be close to 0.50 and 0.90. Best in bold.}
+\label{tab:main}
+\resizebox{\linewidth}{!}{\input{tables/main_results.tex}}
+\end{table}
+
+\paragraph{Forecast accuracy and likelihood.}
+Table~\ref{tab:main} shows that the observation-memory RSSM is best on every headline metric. Its macro MAE (0.469 $\pm$ 0.001) is 4\% lower than the Transformer's (0.489 $\pm$ 0.002) and 11\% lower than LOCF's (0.528). The gap in NLL is larger: 0.848 $\pm$ 0.010 against 0.956 $\pm$ 0.001 for the Transformer. Even the RSSM's moment-matched single-Gaussian NLL (0.906, macro) beats every baseline, so the gain is not only an artefact of scoring a mixture. Differences between models are an order of magnitude larger than seed-to-seed variation. The ranking is the same under micro averaging.
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}[t]{0.49\linewidth}
+  \centering\includegraphics[width=\linewidth]{figures/mae_by_horizon.pdf}
+  \caption{MAE by forecast hour (band: $\pm$1 std over seeds).}
+  \label{fig:horizon}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.49\linewidth}
+  \centering\includegraphics[width=\linewidth]{figures/per_variable.pdf}
+  \caption{Per-variable MAE, latent-only vs.\ memory RSSM.}
+  \label{fig:pervar}
+\end{subfigure}
+\caption{(a) Every model degrades with horizon; the memory RSSM is lowest at every hour. (b) The memory removes the latent-only RSSM's failure on sparse labs (blue lines from hollow to filled dots) at little cost on dense vitals. Black ticks: LOCF.}
+\end{figure}
+
+\paragraph{Error by horizon.}
+Figure~\ref{fig:horizon} shows the expected decay with forecast horizon. Persistence degrades fastest; the latent-only RSSM starts worst but degrades slowly; the memory RSSM has the lowest error from the first forecast hour to the last.
+
+\paragraph{The sparse-variable failure and its fix.}
+The latent-only RSSM is competitive or best on densely sampled vitals, but 2--3$\times$ worse than LOCF on sparse labs (Figure~\ref{fig:pervar}): creatinine 0.641 vs.\ 0.206, platelets 0.775 vs.\ 0.359, bilirubin 0.768 vs.\ 0.342 (3-seed means). With the observation memory these become 0.205, 0.315 and 0.283, matching or beating persistence. On dense vitals the memory is never more than 0.008 worse than the latent-only model, and it improves temperature (0.054 lower MAE) and glucose (0.022 lower). Across all 36 variables the memory RSSM is at or below the Transformer on 35; the exception is cholesterol, observed in under 1\% of forecast cells (Appendix, Table~\ref{tab:pervar}).
+
+\begin{figure}[t]
+\centering
+\begin{minipage}[c]{0.47\linewidth}
+  \centering\includegraphics[width=\linewidth]{figures/calibration.pdf}
+  \captionof{figure}{Empirical coverage of central 50\% and 90\% intervals (micro average, 3-seed mean). Dashed lines: nominal levels.}
+  \label{fig:calib}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.49\linewidth}
+  \centering
+  \captionof{table}{In-hospital mortality from hours 0--24 on the test set (mean $\pm$ std over 3 seeds).}
+  \label{tab:mort}
+  \resizebox{\linewidth}{!}{\input{tables/mortality.tex}}
+\end{minipage}
+\end{figure}
+
+\paragraph{Calibration.}
+All probabilistic models are close to nominal at 90\% (Figure~\ref{fig:calib}); the memory RSSM's 90\% intervals cover 0.901 of observed values (macro) and 0.913 (micro). At 50\%, all models are slightly conservative (coverage 0.51--0.62), the safer direction for clinical use. The GRU is the least calibrated at the macro level (0.854 at 90\%), driven by over-confidence on rare variables.
+
+\paragraph{Downstream mortality.}
+Table~\ref{tab:mort} shows that a linear probe on the frozen 24-hour state of the memory RSSM reaches AUROC 0.800 $\pm$ 0.012, within about 0.03 of a GRU trained end-to-end for mortality (0.826 $\pm$ 0.003), although the world model never saw outcome labels. A probe on $(\vh,\bm{\mu}_z)$ alone drops to 0.701: with the memory present, much of the information about labs no longer needs to live in $\vh$ and $\vz$, so representations should be probed through the full Markov state.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/forecasts_rssm.png}
+\caption{Memory-RSSM forecasts for four test patients and six variables (seed 0). Grey dots: hours 0--23 seen by the model; ringed dots: held-out truth; blue: forecast median with 50\% and 90\% intervals from 100 rollouts. Intervals widen with horizon and creatinine stays anchored at its last measurement. In the bottom row, heart rate and temperature keep rising after hour 24 while the forecast plateaus.}
+\label{fig:examples}
+\end{figure}
+
+\paragraph{Qualitative behaviour.}
+Figure~\ref{fig:examples} shows typical forecasts. Intervals widen with horizon, and sparse labs are anchored at their last measured value. The bottom row shows a characteristic failure: trends that are already visible in the context (rising heart rate and temperature) are forecast as a plateau, and the last observations leave the 90\% interval.
+
+\section{Discussion and limitations}
+
+\paragraph{State design matters more than backbone.}
+The single largest effect in our study comes from what the state contains, not from the sequence architecture. Infrequent measurements are hard to carry through a learned latent over many steps; giving the state an explicit, deterministic memory solves this while keeping the world-model interpretation, since the memory has well-defined filtering and imagination dynamics.
+
+\paragraph{Limitations.}
+(i) We study one dataset with a 24/24-hour split and hourly binning; within-hour timing and longer horizons are not explored. (ii) The model under-extrapolates visible trends (Figure~\ref{fig:examples}). (iii) The training loss averages over observed cells, so dense vitals dominate and very rare variables (cholesterol, troponins) remain noisy. (iv) We do not model treatments: the action interface (e.g.\ mechanical ventilation) is implemented but not evaluated, and any counterfactual use would require causal assumptions that observational ICU data do not guarantee. (v) Epistemic uncertainty is not represented; one trained model gives one set of weights. (vi) Mortality is a sanity check, not a state-of-the-art claim; specialised classifiers on this dataset report higher AUROC.
+
+\paragraph{Future work.}
+Actions and counterfactual evaluation under explicit causal assumptions; per-variable loss weighting; ensembles for epistemic uncertainty; continuous-time or attention-based dynamics; and external validation on larger cohorts.
+
+\section{Conclusion}
+A recurrent state-space world model, given an explicit memory of what was last measured, is an accurate and well-calibrated probabilistic forecaster for sparse, irregular ICU time series, outperforming strong GRU and Transformer forecasters across three seeds. Its frozen state also carries outcome-relevant information. The general lesson is that for irregular data the Markov state must be designed so that infrequent observations cannot be forgotten.
+
+\paragraph{Reproducibility.}
+All preprocessing rules, configurations (YAML), seeds and scripts are in the accompanying repository; a single script reproduces every number, table and figure in this paper, including this paper's figures from the result files. The data are available from PhysioNet under its license.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+\section{Per-variable results}
+\begin{table}[h]
+\centering
+\caption{Test MAE per variable (normalised units, 3-seed means; LOCF deterministic). Best per row in bold. The last column gives the memory RSSM's MAE in original units.}
+\label{tab:pervar}
+\resizebox{0.92\linewidth}{!}{\input{tables/per_variable.tex}}
+\end{table}
+
+\section{Hyperparameters}
+\begin{table}[h]
+\centering
+\caption{RSSM hyperparameters (both variants).}
+\small
+\begin{tabular}{ll}
+\toprule
+Deterministic / stochastic state & 128 / 32 \\
+Hidden and embedding width & 128 \\
+KL weight $\beta$, warm-up & 1.0, linear over 10 epochs \\
+Free nats per step $\nu$; KL balance $\alpha$ & 1.0; 0.8 \\
+Open-loop weight $\lambda$; rollouts $K$ (train / val / test) & 1.0; 4 / 16 / 100 \\
+Optimiser & AdamW, lr $10^{-3}$, weight decay $10^{-4}$, batch 64 \\
+Gradient clipping; max epochs; patience & 10; 150; 15 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

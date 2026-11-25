@@ -1,0 +1,10 @@
+\begin{tabular}{lcc}
+\toprule
+Model (features from hours 0--24) & AUROC & AUPRC \\
+\midrule
+GRU classifier (supervised, end-to-end) & 0.826 $\pm$ 0.003 & 0.446 $\pm$ 0.007 \\
+RSSM + memory, probe on $[h, \mu_z, l]$ & 0.800 $\pm$ 0.012 & 0.419 $\pm$ 0.016 \\
+RSSM (latent only), probe on $[h, \mu_z]$ & 0.795 $\pm$ 0.002 & 0.400 $\pm$ 0.005 \\
+RSSM + memory, probe on $[h, \mu_z]$ only & 0.701 $\pm$ 0.021 & 0.290 $\pm$ 0.015 \\
+\bottomrule
+\end{tabular}

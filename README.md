@@ -89,6 +89,21 @@ Outputs:
   - `results/by_horizon.csv`, `results/by_variable.csv` and `results/mortality.csv` hold the breakdowns and the mortality results.
 - **Plots:** `results/plots/<model>_seed0.png` shows 4 test patients × 6 variables with 50/90% bands.
 
+## Paper
+
+The paper draft is in `paper/`. `main.pdf` is the compiled version, `main.tex` the source, `references.bib` the bibliography, and `figures/` and `tables/` hold its exhibits. Every figure and table is generated from `results/`, so after new runs the paper updates with two commands:
+
+```bash
+python scripts/make_paper_assets.py --results results --out paper   # figures/*.pdf, tables/*.tex
+cd paper && ../tools/tectonic/tectonic.exe -X compile main.tex       # -> paper/main.pdf
+```
+
+The LaTeX engine is [Tectonic](https://tectonic-typesetting.github.io) 0.17.0. It is a single binary in `tools/tectonic/` (git-ignored) and downloads the LaTeX packages it needs on the first build. To install it on another machine, unzip the `x86_64-pc-windows-msvc` release from GitHub into `tools/tectonic/`. Any other TeX distribution also works (`pdflatex main && bibtex main && pdflatex main && pdflatex main`). `run_all.sh` rebuilds the paper at the end when Tectonic is present.
+
+Before submission:
+- replace the placeholder author line in `main.tex`;
+- verify every entry in `references.bib` (written from memory).
+
 ## Models
 
 | Model | Config | Description |
@@ -185,6 +200,7 @@ Without any mortality training, a linear probe on the RSSM's full state gets wit
 | 2026-11-25 | LOCF per-horizon variances are shrunk toward a pooled per-variable variance (pseudo-count 30). | Rare labs gave near-zero variances, pushing test NLL to 4.40 (now 1.04). Point forecasts are unchanged. |
 | 2026-11-25 | Added the RSSM observation memory l_t; the latent-only model is kept as an ablation. | The latent-only RSSM was 2–3× worse than LOCF on sparse labs. Chosen over a decoder skip because it keeps the model a Markov state-space model. |
 | 2026-11-25 | The GRU encoder uses stacked single-layer GRUs with explicit dropout. | See the cuDNN known issue below. The semantics are identical. |
+| 2026-11-26 | Added a paper draft (`paper/`). Its figures and tables are generated from `results/` by `scripts/make_paper_assets.py`, and it is compiled with Tectonic. | Keeps every number in the paper traceable to the result files and reproducible with one script. |
 | 2026-11-25 | Mortality probes report both [h, z] and the full state [h, z, l]. | With the memory, a probe on [h, z] alone drops to AUROC 0.719, because the information has moved into l. The full Markov state is the fair representation. |
 
 ## Known issues and caveats
@@ -208,6 +224,7 @@ tests/              test_preprocess.py (shapes, masks, binning, cleaning, splits
                     test_metrics.py (CRPS, mixture NLL, coverage, masking),
                     test_rssm.py (observation memory: no leakage, age)
 docs/               cleaning_rules.md, data_report.md (generated)
+paper/              paper draft: main.tex, references.bib, figures/, tables/ (generated), main.pdf
 runs/, results/     generated (git-ignored): checkpoints, logs, metrics, predictions, plots
 ```
 

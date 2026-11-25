@@ -1,0 +1,13 @@
+\begin{tabular}{lcccccc|cc}
+\toprule
+ & & \multicolumn{5}{c|}{Macro average over 36 variables} & \multicolumn{2}{c}{Micro average} \\
+Model & Seeds & MAE $\downarrow$ & NLL $\downarrow$ & CRPS $\downarrow$ & Cov.\,50\% & Cov.\,90\% & MAE & NLL \\
+\midrule
+Mean & -- & 0.740 & 1.379 & 0.527 & 0.526 & 0.916 & 0.763 & 1.402 \\
+LOCF & -- & 0.528 & 1.040 & 0.396 & 0.605 & 0.907 & 0.582 & 1.073 \\
+GRU & 3 & 0.506 $\pm$ 0.001 & 1.217 $\pm$ 0.029 & 0.374 $\pm$ 0.001 & 0.517 & 0.854 & 0.523 & 0.972 \\
+Transformer & 3 & 0.489 $\pm$ 0.002 & 0.956 $\pm$ 0.001 & 0.360 $\pm$ 0.002 & 0.573 & 0.901 & 0.522 & 0.951 \\
+RSSM (latent only) & 3 & 0.632 $\pm$ 0.003 & 1.155 $\pm$ 0.003 & 0.454 $\pm$ 0.002 & 0.522 & 0.907 & 0.550 & 0.976 \\
+RSSM + memory (ours) & 3 & \textbf{0.469 $\pm$ 0.001} & \textbf{0.848 $\pm$ 0.010} & \textbf{0.343 $\pm$ 0.001} & 0.554 & 0.901 & 0.507 & 0.848 \\
+\bottomrule
+\end{tabular}

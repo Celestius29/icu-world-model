@@ -24,3 +24,9 @@ done
 
 python scripts/make_table.py --split test
 python scripts/plot_forecasts.py --models rssm rssm_latent transformer gru locf --seed 0
+
+# paper: figures/tables from results/, then compile (needs Tectonic in tools/tectonic/, see README)
+python scripts/make_paper_assets.py --results results --out paper
+if [ -x tools/tectonic/tectonic.exe ] || command -v tectonic >/dev/null; then
+  (cd paper && { ../tools/tectonic/tectonic.exe -X compile main.tex 2>/dev/null || tectonic -X compile main.tex; })
+fi

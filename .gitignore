@@ -15,3 +15,5 @@ __pycache__/
 .pytest_cache/
 .venv/
 .ipynb_checkpoints/
+# local tools (Tectonic LaTeX engine)
+/tools/
