@@ -1,13 +1,13 @@
 # raw data (PhysioNet license: do not redistribute)
-set-a/
-set-b/
-set-c/
+/set-a/
+/set-b/
+/set-c/
 *.zip
 Outcomes-*.txt
 # generated
-data/
-runs/
-results/
+/data/
+/runs/
+/results/
 # python
 __pycache__/
 *.py[cod]
