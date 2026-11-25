@@ -1,0 +1,10 @@
+# Tested with Python 3.10.11. Install torch for your CUDA version first,
+# see https://pytorch.org/get-started/locally/ (tested: torch 2.11.0+cu128).
+torch>=2.2
+numpy==2.2.6
+pandas==2.3.3
+scikit-learn==1.7.2
+scipy==1.15.3
+pyyaml==6.0.3
+matplotlib==3.10.8
+pytest==9.2.0
