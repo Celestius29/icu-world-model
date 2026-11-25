@@ -132,9 +132,10 @@ is an L2 logistic regression on frozen features, with C selected on val:
 
 ## Current results
 
-> **Status (2026-11-25): provisional.** The baselines have 3 seeds. The RSSM numbers are seed 0
-> only; seeds 1–2 are being trained. `results/summary.csv` and `results/mortality.csv` are
-> the authoritative tables; this section is updated whenever they change.
+> **Status (2026-11-25): complete for seeds 0–2.** All learned models have 3 seeds (mean ± std
+> across seeds); Mean and LOCF are deterministic. `results/summary.csv`,
+> `results/by_variable.csv`, `results/by_horizon.csv` and `results/mortality.csv` are the
+> authoritative tables; this section is updated whenever they change.
 
 Test set (set B), macro average over 36 variables, normalised units (lower is better except coverage):
 
@@ -144,26 +145,33 @@ Test set (set B), macro average over 36 variables, normalised units (lower is be
 | LOCF | – | 0.528 | 1.040 | 0.396 | 0.605 | 0.907 |
 | GRU | 3 | 0.506 ± 0.001 | 1.217 ± 0.029 | 0.374 ± 0.001 | 0.517 | 0.854 |
 | Transformer | 3 | 0.489 ± 0.002 | 0.956 ± 0.001 | 0.360 ± 0.002 | 0.573 | 0.901 |
-| RSSM latent-only | 1 | 0.631 | 1.155 | 0.453 | 0.520 | 0.907 |
-| **RSSM (main)** | 1 | **0.470** | **0.852** | **0.344** | 0.561 | 0.906 |
+| RSSM latent-only | 3 | 0.632 ± 0.003 | 1.155 ± 0.003 | 0.454 ± 0.002 | 0.522 | 0.907 |
+| **RSSM (main)** | 3 | **0.469 ± 0.001** | **0.848 ± 0.010** | **0.343 ± 0.001** | 0.554 | 0.901 |
 
-Micro averages (all observed entries) rank the models the same way. RSSM main: MAE 0.511, NLL 0.859. Transformer seed 0: MAE 0.520, NLL 0.967. LOCF: MAE 0.582, NLL 1.073.
+Micro averages (all observed entries) rank the models the same way:
 
-What these show so far:
-- **The main RSSM is the best model on every headline metric**, with calibrated intervals (90% coverage 0.906). Per variable, its MAE is at or below the Transformer's on 34 of 36 variables. The exceptions are SysABP (+0.005) and RespRate (+0.014).
-- **The observation memory fixes the sparse-lab failure.** The latent-only ablation was 2–3× worse than LOCF on Creatinine, Platelets, BUN and the liver panel. The main RSSM matches or beats LOCF there (e.g. Creatinine 0.205 vs 0.206; Bilirubin 0.282 vs 0.342).
-- On dense vitals the latent-only ablation is slightly better than the main RSSM (e.g. RespRate 0.617 vs 0.636).
+| Model | MAE | NLL |
+|---|---|---|
+| LOCF | 0.582 | 1.073 |
+| Transformer | 0.522 | 0.951 |
+| **RSSM main** | **0.507** | **0.848** |
 
-Mortality, test, seed 0 (AUROC / AUPRC with 95% bootstrap CI):
+What these show:
+- **The main RSSM is the best model on every headline metric across 3 seeds**, with calibrated 90% intervals (coverage 0.901). The gap to the Transformer is far larger than the seed-to-seed spread: MAE 0.469 ± 0.001 vs 0.489 ± 0.002, and NLL 0.848 ± 0.010 vs 0.956 ± 0.001.
+- **Per variable (3-seed means)**, the RSSM's MAE is at or below the Transformer's on 35 of 36 variables. The exception is Cholesterol (0.588 vs 0.557), which is observed in under 1% of forecast cells.
+- **The observation memory fixes the sparse-lab failure.** The latent-only ablation was 2–3× worse than LOCF on Creatinine, Platelets, BUN and the liver panel. The main RSSM matches or beats LOCF there: Creatinine 0.205 vs 0.206, Bilirubin 0.283 vs 0.342, Platelets 0.315 vs 0.359.
+- On dense vitals the latent-only ablation is about equal to or slightly better than the main RSSM (e.g. RespRate 0.618 vs 0.622).
+
+Mortality, test, 3 seeds (AUROC / AUPRC, mean ± std across seeds; per-seed 95% bootstrap CIs are in `results/mortality/seed*.csv`):
 
 | Model | AUROC | AUPRC |
 |---|---|---|
-| Mortality GRU (end-to-end) | 0.822 [0.805, 0.839] | 0.441 [0.400, 0.483] |
-| RSSM main, `probe_state` [h, z, l] | 0.804 [0.785, 0.821] | 0.428 [0.387, 0.472] |
-| RSSM latent-only, `probe_hz` | 0.797 [0.777, 0.816] | 0.394 [0.355, 0.436] |
-| RSSM main, `probe_hz` [h, z] | 0.719 [0.696, 0.741] | 0.303 [0.271, 0.342] |
+| Mortality GRU (end-to-end) | 0.826 ± 0.003 | 0.446 ± 0.007 |
+| RSSM main, `probe_state` [h, z, l] | 0.800 ± 0.012 | 0.419 ± 0.016 |
+| RSSM latent-only, `probe_hz` | 0.795 ± 0.002 | 0.400 ± 0.005 |
+| RSSM main, `probe_hz` [h, z] | 0.701 ± 0.021 | 0.290 ± 0.015 |
 
-Without any mortality training, a linear probe on the RSSM's full state comes close to the supervised GRU, and the CIs overlap. With the memory added, h and z carry less patient information, because the lab values now live in l. A probe should therefore use the full state.
+Without any mortality training, a linear probe on the RSSM's full state gets within about 0.03 AUROC of the supervised GRU, which is trained for mortality alone. With the memory added, h and z carry less patient information, because the lab values now live in l. A probe should therefore use the full state.
 
 ## Design decisions and change log
 
