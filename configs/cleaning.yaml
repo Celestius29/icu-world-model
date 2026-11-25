@@ -1,0 +1,57 @@
+# Cleaning rules for PhysioNet 2012. Applied to raw (unbinned) observations.
+# Every rule sets the offending value to MISSING (it is never "corrected").
+# Order of application: missing_codes -> zero_to_missing -> valid_range.
+# Counts removed per rule are written to docs/data_report.md.
+
+static:
+  missing_code: -1          # -1 in static fields = not recorded
+  valid_range:              # inclusive [lo, hi]; outside -> missing
+    Age: [15, 120]
+    Gender: [0, 1]
+    Height: [100, 250]      # cm; raw max 462.3 is impossible
+    ICUType: [1, 4]
+    Weight: [20, 300]       # kg
+
+time_varying:
+  missing_code: -1          # Weight time series contains -1
+  # 0 is physiologically impossible for these (artefacts / placeholder entries).
+  zero_to_missing: [HR, DiasABP, SysABP, MAP, NIDiasABP, NISysABP, NIMAP,
+                    RespRate, PaO2, PaCO2, pH, Mg, WBC, BUN, Weight]
+  valid_range:              # inclusive [lo, hi]; deliberately loose
+    ALP: [1, 5000]
+    ALT: [1, 20000]
+    AST: [1, 20000]
+    Albumin: [0.5, 7]
+    BUN: [0.5, 300]
+    Bilirubin: [0, 80]
+    Cholesterol: [20, 1000]
+    Creatinine: [0.05, 30]
+    DiasABP: [1, 300]
+    FiO2: [0.21, 1.0]
+    GCS: [3, 15]
+    Glucose: [5, 2000]
+    HCO3: [1, 60]
+    HCT: [5, 80]
+    HR: [1, 300]
+    K: [1, 15]              # raw max 22.9
+    Lactate: [0.1, 40]
+    MAP: [1, 300]
+    MechVent: [1, 1]
+    Mg: [0.1, 10]           # raw max 21
+    NIDiasABP: [1, 300]
+    NIMAP: [1, 300]
+    NISysABP: [1, 300]
+    Na: [90, 200]
+    PaCO2: [1, 150]
+    PaO2: [1, 800]
+    Platelets: [1, 3000]
+    RespRate: [1, 100]
+    SaO2: [50, 100]         # raw min 1.06 (likely fraction / artefact)
+    SysABP: [1, 300]
+    Temp: [25, 45]          # deg C; raw min -17.8
+    TroponinI: [0, 100]
+    TroponinT: [0, 100]
+    Urine: [0, 10000]       # mL per charted entry; 0 is a valid observation
+    WBC: [0.1, 500]         # raw max 12500
+    Weight: [20, 300]
+    pH: [6.5, 8.0]          # raw max 735 (unit/typo); dropped, not rescaled
