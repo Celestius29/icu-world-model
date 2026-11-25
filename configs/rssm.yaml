@@ -1,0 +1,28 @@
+name: rssm
+model: rssm
+data: configs/data.yaml
+device: auto
+model_args:
+  horizon: 24
+  deter: 128              # deterministic state h_t
+  stoch: 32               # stochastic latent z_t
+  hidden: 128
+  embed: 128
+  beta: 1.0               # KL weight (after warmup)
+  beta_warmup_epochs: 10  # linear KL warmup
+  free_nats: 1.0          # per-step free nats on KL
+  kl_balance: 0.8         # weight on training the prior (DreamerV2-style)
+  lambda_open: 1.0        # weight of open-loop forecast NLL on hours 25-48
+  k_train: 4              # prior rollouts per patient in the open-loop loss
+  k_val: 16               # rollouts for the early-stopping criterion
+  n_samples: 100          # rollouts at evaluation
+  use_mechvent_action: false   # later: MechVent mask as action input
+train:
+  batch_size: 64
+  eval_batch_size: 256
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  epochs: 150
+  patience: 15
+  grad_clip: 10.0
+  deterministic: true
