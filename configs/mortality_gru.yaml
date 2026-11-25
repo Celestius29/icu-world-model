@@ -1,0 +1,19 @@
+# End-to-end GRU mortality baseline on the first 24h (train with scripts/train.py).
+name: mortality_gru
+model: gru_classifier
+data: configs/data.yaml
+device: auto
+model_args:
+  hidden: 64
+  layers: 1
+  dropout: 0.2
+  pos_weight: 1.0      # unweighted BCE; AUROC/AUPRC are threshold-free
+train:
+  batch_size: 64
+  eval_batch_size: 512
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  epochs: 100
+  patience: 10
+  grad_clip: 1.0
+  deterministic: true
