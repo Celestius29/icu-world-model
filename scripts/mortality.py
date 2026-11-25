@@ -1,7 +1,8 @@
 """Downstream mortality sanity check on the test set (set B).
 
-  * RSSM probe:   logistic regression on the RSSM's filtered state after 24h
-                  [h_24, E_q z_24] (encoder frozen; C chosen on val).
+  * RSSM probes:  logistic regression (encoder frozen; C chosen on val) on the filtered
+                  state after 24h: probe_hz = [h_24, E_q z_24]; probe_state additionally
+                  includes the observation memory l_24 (full Markov state, persist_state only).
   * GRU baseline: end-to-end GRU classifier on the first 24h (scripts/train.py with
                   configs/mortality_gru.yaml).
 
@@ -39,15 +40,19 @@ def main():
     for path in args.rssm:
         rcfg = load_config(path)
         rssm, device = load_trained(rcfg, args.seed, c)
-        feats = {}
-        for s, d in splits.items():
-            torch.manual_seed(args.seed)
-            feats[s] = batched(rssm, d, "encode", device, hours=c)
-        probe, val_auc = fit_linear_probe(feats["train"], splits["train"]["y_death"],
-                                          feats["val"], splits["val"]["y_death"], seed=args.seed)
-        p = probe.predict_proba(feats["test"])[:, 1]
-        rows.append({"model": f"{rcfg['name']}_probe", "seed": args.seed, "val_auroc": val_auc,
-                     **bootstrap_ci(splits["test"]["y_death"], p, args.n_boot, args.seed)})
+        probes = [("encode", "probe_hz")]           # [h, E_q z]
+        if getattr(rssm, "persist", False):
+            probes.append(("encode_state", "probe_state"))  # [h, E_q z, l]
+        for fn, tag in probes:
+            feats = {}
+            for s, d in splits.items():
+                torch.manual_seed(args.seed)
+                feats[s] = batched(rssm, d, fn, device, hours=c)
+            probe, val_auc = fit_linear_probe(feats["train"], splits["train"]["y_death"],
+                                              feats["val"], splits["val"]["y_death"], seed=args.seed)
+            p = probe.predict_proba(feats["test"])[:, 1]
+            rows.append({"model": f"{rcfg['name']}_{tag}", "seed": args.seed, "val_auroc": val_auc,
+                         **bootstrap_ci(splits["test"]["y_death"], p, args.n_boot, args.seed)})
 
     gru, device = load_trained(gcfg, args.seed, c)
     from sklearn.metrics import roc_auc_score

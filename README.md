@@ -76,7 +76,7 @@ python scripts/mortality.py --rssm configs/rssm.yaml configs/rssm_latent.yaml --
 
 # tables and plots
 python scripts/make_table.py --split test
-python scripts/plot_forecasts.py --models rssm transformer gru locf --seed 0
+python scripts/plot_forecasts.py --models rssm rssm_latent transformer gru locf --seed 0
 ```
 
 Outputs:
@@ -125,14 +125,16 @@ unless marked `_raw`:
 - CRPS (closed form for Gaussians, sample-based for mixtures);
 - empirical coverage of the central 50% and 90% intervals.
 
-Mortality is reported as test AUROC and AUPRC with 1000× bootstrap 95% CIs. The RSSM probe is
-an L2 logistic regression on [h_24, E_q z_24], with C selected on val.
+Mortality is reported as test AUROC and AUPRC with 1000× bootstrap 95% CIs. Each RSSM probe
+is an L2 logistic regression on frozen features, with C selected on val:
+- `*_probe_hz` uses [h_24, E_q z_24];
+- `*_probe_state` uses the full Markov state [h_24, E_q z_24, l_24] (main RSSM only).
 
 ## Current results
 
 > **Status (2026-11-25): provisional.** The baselines have 3 seeds. The RSSM numbers are seed 0
-> only, and the main RSSM is still being trained. `results/summary.csv` is the authoritative
-> table; this section is updated whenever it changes.
+> only; seeds 1–2 are being trained. `results/summary.csv` and `results/mortality.csv` are
+> the authoritative tables; this section is updated whenever they change.
 
 Test set (set B), macro average over 36 variables, normalised units (lower is better except coverage):
 
@@ -143,14 +145,25 @@ Test set (set B), macro average over 36 variables, normalised units (lower is be
 | GRU | 3 | 0.506 ± 0.001 | 1.217 ± 0.029 | 0.374 ± 0.001 | 0.517 | 0.854 |
 | Transformer | 3 | 0.489 ± 0.002 | 0.956 ± 0.001 | 0.360 ± 0.002 | 0.573 | 0.901 |
 | RSSM latent-only | 1 | 0.631 | 1.155 | 0.453 | 0.520 | 0.907 |
-| RSSM (main) | – | *training* | | | | |
+| **RSSM (main)** | 1 | **0.470** | **0.852** | **0.344** | 0.561 | 0.906 |
+
+Micro averages (all observed entries) rank the models the same way. RSSM main: MAE 0.511, NLL 0.859. Transformer seed 0: MAE 0.520, NLL 0.967. LOCF: MAE 0.582, NLL 1.073.
 
 What these show so far:
-- The **latent-only RSSM** is the best model on dense vitals. Its MAE beats the Transformer on BP, Glucose, Urine and RespRate.
-- It is 2–3× worse than LOCF on sparse labs (Creatinine, Platelets, BUN, liver panel), because its latent forgets values measured once, many hours earlier. That result motivated the observation memory l_t.
-- Seed-0 validation forecast NLL (micro average): main RSSM **0.850** (training in progress), latent-only RSSM 0.960, Transformer 0.902, GRU 0.938, LOCF 1.043.
+- **The main RSSM is the best model on every headline metric**, with calibrated intervals (90% coverage 0.906). Per variable, its MAE is at or below the Transformer's on 34 of 36 variables. The exceptions are SysABP (+0.005) and RespRate (+0.014).
+- **The observation memory fixes the sparse-lab failure.** The latent-only ablation was 2–3× worse than LOCF on Creatinine, Platelets, BUN and the liver panel. The main RSSM matches or beats LOCF there (e.g. Creatinine 0.205 vs 0.206; Bilirubin 0.282 vs 0.342).
+- On dense vitals the latent-only ablation is slightly better than the main RSSM (e.g. RespRate 0.617 vs 0.636).
 
-Mortality, seed 0 (from the latent-only RSSM; to be re-run): the GRU baseline has AUROC 0.822 and AUPRC 0.441. The RSSM latent probe has AUROC 0.797 and AUPRC 0.394.
+Mortality, test, seed 0 (AUROC / AUPRC with 95% bootstrap CI):
+
+| Model | AUROC | AUPRC |
+|---|---|---|
+| Mortality GRU (end-to-end) | 0.822 [0.805, 0.839] | 0.441 [0.400, 0.483] |
+| RSSM main, `probe_state` [h, z, l] | 0.804 [0.785, 0.821] | 0.428 [0.387, 0.472] |
+| RSSM latent-only, `probe_hz` | 0.797 [0.777, 0.816] | 0.394 [0.355, 0.436] |
+| RSSM main, `probe_hz` [h, z] | 0.719 [0.696, 0.741] | 0.303 [0.271, 0.342] |
+
+Without any mortality training, a linear probe on the RSSM's full state comes close to the supervised GRU, and the CIs overlap. With the memory added, h and z carry less patient information, because the lab values now live in l. A probe should therefore use the full state.
 
 ## Design decisions and change log
 
@@ -164,6 +177,7 @@ Mortality, seed 0 (from the latent-only RSSM; to be re-run): the GRU baseline ha
 | 2026-11-25 | LOCF per-horizon variances are shrunk toward a pooled per-variable variance (pseudo-count 30). | Rare labs gave near-zero variances, pushing test NLL to 4.40 (now 1.04). Point forecasts are unchanged. |
 | 2026-11-25 | Added the RSSM observation memory l_t; the latent-only model is kept as an ablation. | The latent-only RSSM was 2–3× worse than LOCF on sparse labs. Chosen over a decoder skip because it keeps the model a Markov state-space model. |
 | 2026-11-25 | The GRU encoder uses stacked single-layer GRUs with explicit dropout. | See the cuDNN known issue below. The semantics are identical. |
+| 2026-11-25 | Mortality probes report both [h, z] and the full state [h, z, l]. | With the memory, a probe on [h, z] alone drops to AUROC 0.719, because the information has moved into l. The full Markov state is the fair representation. |
 
 ## Known issues and caveats
 

@@ -3,7 +3,7 @@
 Reads results/preds/<model>_seed<seed>_test.npz written by scripts/evaluate.py.
 Patients are drawn reproducibly from test patients with dense held-out observations.
 
-Usage:  python scripts/plot_forecasts.py --models rssm transformer gru locf --seed 0
+Usage:  python scripts/plot_forecasts.py --models rssm rssm_latent transformer gru locf --seed 0
 """
 import argparse
 from pathlib import Path
@@ -30,7 +30,7 @@ def pick_patients(d, vars_, c, n, seed):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--models", nargs="+", default=["rssm", "transformer", "gru", "locf"])
+    ap.add_argument("--models", nargs="+", default=["rssm", "rssm_latent", "transformer", "gru", "locf"])
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--data", default="configs/data.yaml")
     ap.add_argument("--vars", nargs="+", default=DEFAULT_VARS)

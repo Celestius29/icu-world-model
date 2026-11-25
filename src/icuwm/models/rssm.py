@@ -224,3 +224,14 @@ class RSSM(nn.Module):
         t = hours or self.c
         post = self.filter(batch, t)
         return torch.cat([post["h"][:, t - 1], post["qm"][:, t - 1]], -1)
+
+    @torch.no_grad()
+    def encode_state(self, batch, hours: int | None = None):
+        """Full Markov state after `hours` hours: [h_t, E_q z_t, l_t] (l only if persist_state)."""
+        t = hours or self.c
+        post = self.filter(batch, t)
+        parts = [post["h"][:, t - 1], post["qm"][:, t - 1]]
+        if self.persist:
+            parts.append(self._mem_feats(post["last"][:, t - 1], post["has"][:, t - 1],
+                                         post["age"][:, t - 1]))
+        return torch.cat(parts, -1)

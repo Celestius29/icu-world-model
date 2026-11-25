@@ -23,4 +23,4 @@ for s in $SEEDS; do
 done
 
 python scripts/make_table.py --split test
-python scripts/plot_forecasts.py --models rssm transformer gru locf --seed 0
+python scripts/plot_forecasts.py --models rssm rssm_latent transformer gru locf --seed 0
