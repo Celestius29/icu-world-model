@@ -52,11 +52,13 @@ class LOCFBaseline:
     """Carries the last context observation forward; falls back to the train mean.
 
     Variance: per (horizon, variable) mean squared residual on train for patients with a
-    context observation; the Mean-baseline variance for the fallback case.
+    context observation (shrunk toward the per-variable pooled variance with pseudo-count
+    ``shrink``); the Mean-baseline variance for the fallback case.
     """
 
-    def __init__(self, context_hours: int = 24):
+    def __init__(self, context_hours: int = 24, shrink: float = 30.0):
         self.c = context_hours
+        self.shrink = shrink
 
     def _point(self, d):
         last, has = last_observation(d, self.c)
@@ -69,8 +71,13 @@ class LOCFBaseline:
         y, m, _ = forecast_targets(train, self.c)
         point, has = self._point(train)
         mm = m * has
-        n = np.maximum(mm.sum(0), 1)
-        self.var = np.maximum((((y - point) ** 2) * mm).sum(0) / n, _EPS)  # [H, D]
+        sq = ((y - point) ** 2) * mm
+        n_hd = mm.sum(0)                                              # [H, D]
+        var_d = sq.sum((0, 1)) / np.maximum(n_hd.sum(0), 1)           # pooled over horizons
+        # shrink sparse per-horizon estimates toward the pooled variance (pseudo-count k);
+        # without this, rare labs (TroponinI, Cholesterol) get near-zero variances.
+        k = self.shrink
+        self.var = np.maximum((sq.sum(0) + k * var_d) / (n_hd + k), _EPS)
         return self
 
     def predict(self, d: dict) -> Forecast:
