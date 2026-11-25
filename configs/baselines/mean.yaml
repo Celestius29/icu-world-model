@@ -1,0 +1,3 @@
+name: mean
+model: mean
+data: configs/data.yaml
