@@ -38,6 +38,8 @@ class Normalizer:
             if v in NON_TARGET:
                 continue
             obs = x[..., j][mask[..., j] > 0]
+            if obs.size < 2:  # unobserved in train -> identity transform
+                continue
             self.mean[j] = obs.mean()
             self.std[j] = max(obs.std(), 1e-6)
         self.static_mean, self.static_std = {}, {}
