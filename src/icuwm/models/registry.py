@@ -17,6 +17,9 @@ def build_model(cfg: dict, context_hours: int = 24) -> torch.nn.Module:
     if kind == "gru":
         from .gru import GRUForecaster
         return GRUForecaster(STATIC_DIM, context_hours=context_hours, **kw)
+    if kind == "transformer":
+        from .transformer import TransformerForecaster
+        return TransformerForecaster(STATIC_DIM, context_hours=context_hours, **kw)
     raise ValueError(f"unknown neural model {kind!r}")
 
 

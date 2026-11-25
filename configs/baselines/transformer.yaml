@@ -1,0 +1,23 @@
+name: transformer
+model: transformer
+data: configs/data.yaml
+device: auto
+model_args:
+  horizon: 24
+  d_model: 128
+  heads: 4
+  enc_layers: 2
+  dec_layers: 2
+  ff: 256
+  dropout: 0.1
+  head_hidden: 128
+  locf_skip: true      # head sees last observed value/flag/age; mean = last + offset
+train:
+  batch_size: 64
+  eval_batch_size: 512
+  lr: 5.0e-4
+  weight_decay: 1.0e-4
+  epochs: 100
+  patience: 10
+  grad_clip: 1.0
+  deterministic: true
