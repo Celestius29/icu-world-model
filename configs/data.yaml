@@ -1,0 +1,9 @@
+data_root: .                     # contains set-a/, set-b/, Outcomes-a.txt, Outcomes-b.txt
+out_dir: data/processed
+cleaning: configs/cleaning.yaml
+val_frac: 0.2                    # of set A, stratified by In-hospital_death
+seed: 42
+context_hours: 24                # observe hours [0, 24), forecast [24, 48)
+# heavy-tailed variables: log1p before z-scoring
+log_vars: [ALP, ALT, AST, Bilirubin, Creatinine, Glucose, Lactate, TroponinI,
+           TroponinT, Urine, WBC, Platelets, BUN]
