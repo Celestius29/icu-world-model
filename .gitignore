@@ -17,3 +17,5 @@ __pycache__/
 .ipynb_checkpoints/
 # local tools (Tectonic LaTeX engine)
 /tools/
+# Graphify knowledge-graph output (regenerate with /graphify .)
+/graphify-out/

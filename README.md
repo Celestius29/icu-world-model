@@ -104,6 +104,28 @@ Before submission:
 - replace the placeholder author line in `main.tex`;
 - verify every entry in `references.bib` (written from memory).
 
+## Claude Code extensions
+
+Two optional extensions are set up for working on this repo with Claude Code.
+
+| Extension | Scope | What it does | Source |
+|---|---|---|---|
+| Karpathy guidelines (`andrej-karpathy-skills`) | user (all projects) | A markdown skill with four coding rules: think before coding, simplicity first, surgical changes, goal-driven execution. No code or hooks. | [multica-ai/andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills) (MIT, community project) |
+| Graphify (`/graphify`) | this project | Builds a queryable knowledge graph of the codebase in `graphify-out/` (git-ignored). | [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify), PyPI `graphifyy` (Apache-2.0) |
+
+**Karpathy guidelines.** These are enabled in `~/.claude/settings.json` (`extraKnownMarketplaces` and `enabledPlugins`); Claude Code fetches them on its next start.
+
+**Graphify.** The skill lives in `.claude/skills/graphify/` (committed). The CLI is a uv tool on its own Python 3.12, separate from the project's Python 3.10:
+
+```bash
+winget install astral-sh.uv               # once
+uv tool install graphifyy --python 3.12   # puts `graphify` in ~/.local/bin
+```
+
+Then type `/graphify .` in Claude Code.
+- **Data safety.** `.graphifyignore` excludes the patient data (`set-a/`, `set-b/`, outcomes), generated data, `runs/`, `results/` and `tools/`. Code is parsed locally with tree-sitter. Markdown docs and the paper go through a semantic pass in your Claude session.
+- **No hooks.** `graphify install --project` also adds `PreToolUse` hooks and `CLAUDE.md` rules that push every Read/Grep through the graph. These were removed on purpose and only the skill is kept. Re-add them with `graphify claude install` if wanted, and remove everything with `graphify uninstall`.
+
 ## Models
 
 | Model | Config | Description |
@@ -200,6 +222,7 @@ Without any mortality training, a linear probe on the RSSM's full state gets wit
 | 2026-11-25 | LOCF per-horizon variances are shrunk toward a pooled per-variable variance (pseudo-count 30). | Rare labs gave near-zero variances, pushing test NLL to 4.40 (now 1.04). Point forecasts are unchanged. |
 | 2026-11-25 | Added the RSSM observation memory l_t; the latent-only model is kept as an ablation. | The latent-only RSSM was 2–3× worse than LOCF on sparse labs. Chosen over a decoder skip because it keeps the model a Markov state-space model. |
 | 2026-11-25 | The GRU encoder uses stacked single-layer GRUs with explicit dropout. | See the cuDNN known issue below. The semantics are identical. |
+| 2026-11-26 | Added Claude Code extensions: the Karpathy guidelines plugin (user scope) and the Graphify skill (project scope, skill only, with patient data excluded via `.graphifyignore`). | Coding-discipline rules and a code knowledge graph. Graphify's always-on hooks were not kept, and patient records never enter the graph. |
 | 2026-11-26 | Added a paper draft (`paper/`). Its figures and tables are generated from `results/` by `scripts/make_paper_assets.py`, and it is compiled with Tectonic. | Keeps every number in the paper traceable to the result files and reproducible with one script. |
 | 2026-11-25 | Mortality probes report both [h, z] and the full state [h, z, l]. | With the memory, a probe on [h, z] alone drops to AUROC 0.719, because the information has moved into l. The full Markov state is the fair representation. |
 

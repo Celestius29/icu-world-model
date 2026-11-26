@@ -1,0 +1,17 @@
+# Graphify: never index patient data, generated artefacts or local tools.
+# Raw PhysioNet 2012 records (one file per ICU stay) and outcomes
+set-a/
+set-b/
+set-c/
+Outcomes-*.txt
+*.zip
+# Generated data, checkpoints, results
+data/
+runs/
+results/
+*.npz
+*.pt
+# Local tools (Tectonic, Graphify venv) and caches
+tools/
+graphify-out/
+__pycache__/
