@@ -80,7 +80,7 @@ def per_variable_table(byvar: pd.DataFrame, out: Path):
         + "\n".join(rows) + "\n\\bottomrule\n\\end{tabular}\n", encoding="utf-8")
 
 
-def fig_horizon(byh: pd.DataFrame, out: Path):
+def fig_horizon(byh: pd.DataFrame, out: Path, ext="pdf", **kw):
     d = byh[byh.metric == "mae"]
     fig, ax = plt.subplots(figsize=(3.4, 2.4))
     for m, c, lw, a in [("locf", MUTED, 1.2, 1.0), ("transformer", MUTED, 1.2, 0.6),
@@ -94,11 +94,11 @@ def fig_horizon(byh: pd.DataFrame, out: Path):
     ax.grid(True, color=GRID, lw=0.5)
     ax.legend(frameon=False, fontsize=6.5, loc="upper left")
     fig.tight_layout()
-    fig.savefig(out / "mae_by_horizon.pdf")
+    fig.savefig(out / f"mae_by_horizon.{ext}", **kw)
     plt.close(fig)
 
 
-def fig_per_variable(byvar: pd.DataFrame, out: Path):
+def fig_per_variable(byvar: pd.DataFrame, out: Path, ext="pdf", **kw):
     mae = byvar[byvar.metric == "mae"].pivot_table(index="variable", columns="model", values="mean")
     vs = SPARSE + DENSE
     fig, ax = plt.subplots(figsize=(3.4, 3.4))
@@ -123,11 +123,11 @@ def fig_per_variable(byvar: pd.DataFrame, out: Path):
     ax.legend(handles=h, frameon=False, fontsize=6.5, loc="upper center", ncol=3,
               bbox_to_anchor=(0.45, -0.16), handletextpad=0.2, columnspacing=0.8)
     fig.tight_layout()
-    fig.savefig(out / "per_variable.pdf", bbox_inches="tight")
+    fig.savefig(out / f"per_variable.{ext}", bbox_inches="tight", **kw)
     plt.close(fig)
 
 
-def fig_calibration(summary: pd.DataFrame, out: Path):
+def fig_calibration(summary: pd.DataFrame, out: Path, ext="pdf", **kw):
     s = summary[summary.average == "all_micro"].set_index("model")
     fig, ax = plt.subplots(figsize=(3.4, 2.0))
     for i, m in enumerate(ORDER[::-1]):
@@ -141,7 +141,7 @@ def fig_calibration(summary: pd.DataFrame, out: Path):
     ax.set_xlim(0.45, 0.97)
     ax.set_xlabel("coverage of 50% and 90% intervals")
     fig.tight_layout()
-    fig.savefig(out / "calibration.pdf")
+    fig.savefig(out / f"calibration.{ext}", **kw)
     plt.close(fig)
 
 
