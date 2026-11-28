@@ -2,7 +2,9 @@ cff-version: 1.2.0
 message: "If you use this code, please cite it as below."
 title: "Remembering What Was Measured: An Observation-Memory State-Space World Model for Probabilistic Forecasting of Irregular ICU Time Series"
 authors:
-  - alias: Celestius29
+  - given-names: Nilanjan
+    email: nilanjanm29@gmail.com
+    alias: Celestius29
 type: software
 license: MIT
 repository-code: "https://github.com/Celestius29/icu-world-model"
