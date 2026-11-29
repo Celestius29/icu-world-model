@@ -321,9 +321,10 @@ runs/, results/     generated, git-ignored
 <details>
 <summary>Development tooling (Claude Code extensions)</summary>
 
-Two optional Claude Code extensions were used while developing this repo:
+Three optional Claude Code extensions were used while developing this repo:
 
 - **Karpathy guidelines** ([multica-ai/andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills), user scope). Four coding-discipline rules.
+- **Humanizer** ([blader/humanizer](https://github.com/blader/humanizer), user scope, MIT). Editing rules for removing AI writing patterns from prose; run with `/humanizer`.
 - **Graphify** (`.claude/skills/graphify/`, [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify)). A code knowledge graph. Install the CLI with `uv tool install graphifyy --python 3.12`, then run `/graphify .` in Claude Code. `.graphifyignore` excludes all patient data, generated data, `runs/` and `results/`. Graphify's always-on hooks were deliberately not installed.
 
 </details>
