@@ -263,6 +263,7 @@ python scripts/plot_forecasts.py --models rssm rssm_latent transformer gru locf 
 python scripts/make_readme_figures.py      # -> assets/*.png
 python scripts/make_paper_assets.py --results results --out paper
 cd paper && tectonic -X compile main.tex   # or pdflatex + bibtex
+cd .. && python scripts/make_arxiv.py      # -> paper/arxiv_submission.zip (tex + bbl + figures) and abstract.txt
 ```
 
 </details>

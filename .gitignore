@@ -19,3 +19,7 @@ __pycache__/
 /tools/
 # Graphify knowledge-graph output (regenerate with /graphify .)
 /graphify-out/
+
+# arXiv upload package (rebuild with scripts/make_arxiv.py)
+/paper/arxiv/
+/paper/arxiv_submission.zip
