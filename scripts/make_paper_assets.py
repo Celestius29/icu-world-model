@@ -182,9 +182,9 @@ def fig_forecasts(res: Path, data_cfg: str, out: Path):
     tidx = [TARGET_VARS.index(v) for v, _ in vars_]
     q = {}
     for m in ["rssm", "rssm_latent"]:
-        pr = np.load(res / "preds" / f"{m}_seed0_test.npz")
+        pr = np.load(res / "store" / f"{m}_seed0_test.npz")
         assert (pr["record_id"] == d["record_id"]).all()
-        q[m] = to_raw_units(pr["q"][:, pats], norm)[..., tidx]      # [5, P, H, V]
+        q[m] = to_raw_units(pr["q"][:, pats].astype(np.float64), norm)[..., tidx]      # [5, P, H, V]
     x, mk = d["values_raw"][pats][..., vidx], d["mask"][pats][..., vidx]
     hrs = np.arange(48) + 0.5
     fh = hrs[c:]

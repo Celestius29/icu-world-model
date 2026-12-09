@@ -1,0 +1,18 @@
+# Phase 0: re-evaluate every existing checkpoint into the prediction store (val + test),
+# then retrain RSSM + memory seed 0 from scratch into runs_repro/ (determinism check).
+defaults: {runs_root: runs, out: results, retries: 2, chunk: 256}
+jobs:
+  - {type: eval, config: configs/baselines/mean.yaml, seeds: [0]}
+  - {type: eval, config: configs/baselines/locf.yaml, seeds: [0]}
+  - {type: eval, config: configs/baselines/gru.yaml, seeds: [0, 1, 2]}
+  - {type: eval, config: configs/baselines/transformer.yaml, seeds: [0, 1, 2]}
+  - {type: eval, config: configs/rssm_latent.yaml, seeds: [0, 1, 2]}
+  - {type: eval, config: configs/rssm.yaml, seeds: [0, 1, 2]}
+  - {type: train, config: configs/rssm.yaml, seeds: [0], runs_root: runs_repro}
+  - {type: eval, config: configs/rssm.yaml, seeds: [0], runs_root: runs_repro, out: results_repro}
+  # val-only re-checks of decisions that were made while test numbers were visible
+  - {type: eval, config: configs/audit/locf_noshrink.yaml, seeds: [0], splits: [val]}
+  - {type: train, config: configs/audit/gru_noskip.yaml, seeds: [0, 1, 2]}
+  - {type: eval, config: configs/audit/gru_noskip.yaml, seeds: [0, 1, 2], splits: [val]}
+  - {type: train, config: configs/audit/transformer_noskip.yaml, seeds: [0, 1, 2]}
+  - {type: eval, config: configs/audit/transformer_noskip.yaml, seeds: [0, 1, 2], splits: [val]}

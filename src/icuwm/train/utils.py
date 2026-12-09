@@ -39,8 +39,8 @@ def run_dir(cfg: dict, seed: int, root: str = "runs") -> Path:
 
 
 def save_checkpoint(path: Path, model: torch.nn.Module, cfg: dict, extra: dict | None = None):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save({"state_dict": model.state_dict(), "config": cfg, **(extra or {})}, path)
+    from ..utils.io import atomic_torch_save
+    atomic_torch_save(path, {"state_dict": model.state_dict(), "config": cfg, **(extra or {})})
 
 
 def load_checkpoint(path: Path, map_location="cpu") -> dict:

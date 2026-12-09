@@ -1,0 +1,7 @@
+# Audit only (docs/audit.md): LOCF without variance shrinkage, evaluated on val only.
+selection: open
+name: audit_locf_noshrink
+model: locf
+data: configs/data.yaml
+model_args:
+  shrink: 0.0

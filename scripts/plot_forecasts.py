@@ -1,6 +1,6 @@
 """Forecast plots with 50/90% bands for sample test patients.
 
-Reads results/preds/<model>_seed<seed>_test.npz written by scripts/evaluate.py.
+Reads results/store/<model>_seed<seed>_test.npz written by scripts/evaluate.py.
 Patients are drawn reproducibly from test patients with dense held-out observations.
 
 Usage:  python scripts/plot_forecasts.py --models rssm rssm_latent transformer gru locf --seed 0
@@ -49,13 +49,13 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
 
     for model in args.models:
-        f = Path(args.results) / "preds" / f"{model}_seed{args.seed}_test.npz"
+        f = Path(args.results) / "store" / f"{model}_seed{args.seed}_test.npz"
         if not f.exists():
             print(f"skip {model}: {f} not found (run scripts/evaluate.py first)")
             continue
         pr = np.load(f)
         assert (pr["record_id"] == d["record_id"]).all()
-        q_raw = to_raw_units(pr["q"][:, pats], norm)[..., tidx]   # [Q, P, H, V]
+        q_raw = to_raw_units(pr["q"][:, pats].astype(np.float64), norm)[..., tidx]   # [Q, P, H, V]
         path = out / f"{model}_seed{args.seed}.png"
         plot_patients(d["record_id"][pats], args.vars, d["values_raw"][pats][..., vidx],
                       d["mask"][pats][..., vidx], q_raw, pr["qs"], c,

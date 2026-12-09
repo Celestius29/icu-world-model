@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from icuwm.utils.io import atomic_write_csv
+
 HEADLINE = ["mae", "rmse", "nll", "crps", "cover50", "cover90"]
 ORDER = ["mean", "locf", "gru", "transformer", "rssm_latent", "rssm"]
 
@@ -40,7 +42,7 @@ def main():
     if not files:
         raise SystemExit(f"no metric files for split {args.split} in {res / 'metrics'}")
     long = pd.concat([pd.read_csv(f, dtype={"horizon": str}) for f in files], ignore_index=True)
-    long.to_csv(res / "metrics_long.csv", index=False)
+    atomic_write_csv(res / "metrics_long.csv", long)
 
     head = long[long.variable.isin(["all_macro", "all_micro"]) & (long.horizon == "all")
                 & long.metric.isin(HEADLINE + ["nll_gauss"])]
@@ -51,16 +53,16 @@ def main():
     wide.columns = [f"{b}_{a}" if b else a for a, b in wide.columns]
     wide = _sort(wide.rename(columns={"variable": "average"}))
     cols = ["model", "average", "n_seeds"] + [f"{m}_{k}" for m in present for k in ("mean", "std")]
-    wide[cols].round(5).to_csv(res / "summary.csv", index=False)
+    atomic_write_csv(res / "summary.csv", wide[cols].round(5))
     cols = ["model", "average", "n_seeds"] + [f"{m}_mean" for m in present]
 
     hz = long[(long.variable == "all_micro") & (long.horizon != "all") & long.metric.isin(HEADLINE)]
     hz = mean_std(hz, ["model", "horizon", "metric"])
     hz["horizon"] = hz["horizon"].astype(int)
-    _sort(hz.sort_values(["horizon"])).to_csv(res / "by_horizon.csv", index=False)
+    atomic_write_csv(res / "by_horizon.csv", _sort(hz.sort_values(["horizon"])))
 
     var = long[~long.variable.str.startswith("all_") & (long.horizon == "all")]
-    _sort(mean_std(var, ["model", "variable", "metric"])).to_csv(res / "by_variable.csv", index=False)
+    atomic_write_csv(res / "by_variable.csv", _sort(mean_std(var, ["model", "variable", "metric"])))
 
     mfiles = sorted((res / "mortality").glob("seed*.csv"))
     if mfiles:
@@ -70,7 +72,7 @@ def main():
             auprc=("auprc", "mean"), auprc_sd=("auprc", "std"),
             auroc_ci_seed0=("auroc_lo", "first"), auroc_ci_hi_seed0=("auroc_hi", "first"),
             prevalence=("prevalence", "first")).reset_index()
-        agg.to_csv(res / "mortality.csv", index=False)
+        atomic_write_csv(res / "mortality.csv", agg)
         print(agg.round(4).to_string(index=False))
 
     print(wide[wide.average == "all_macro"][cols].to_string(index=False))

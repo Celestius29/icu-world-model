@@ -23,3 +23,6 @@ __pycache__/
 # arXiv upload package (rebuild with scripts/make_arxiv.py)
 /paper/arxiv/
 /paper/arxiv_submission.zip
+/runs_repro/
+/results_repro/
+/logs/

@@ -16,6 +16,7 @@ import torch
 import yaml
 
 from icuwm.data.dataset import load_split
+from icuwm.utils.io import atomic_write_csv
 from icuwm.eval.mortality import batched, bootstrap_ci, fit_linear_probe
 from icuwm.models.registry import load_trained
 from icuwm.train.utils import load_config, set_seed
@@ -64,7 +65,7 @@ def main():
     df = pd.DataFrame(rows)
     out = Path(args.out) / "mortality"
     out.mkdir(parents=True, exist_ok=True)
-    df.to_csv(out / f"seed{args.seed}.csv", index=False)
+    atomic_write_csv(out / f"seed{args.seed}.csv", df)
     print(df.round(4).to_string(index=False))
 
 
