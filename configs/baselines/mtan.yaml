@@ -1,0 +1,24 @@
+# mTAN-style encoder-decoder (models/mtan.py) with the shared Gaussian head and
+# persistence skip. Settings follow the GRU/Transformer baselines; not tuned.
+name: mtan
+model: mtan
+data: configs/data.yaml
+device: auto
+model_args:
+  horizon: 24
+  d_time: 32
+  heads: 2
+  n_ref: 24
+  hidden: 128
+  head_hidden: 128
+  dropout: 0.1
+  locf_skip: true
+train:
+  batch_size: 64
+  eval_batch_size: 512
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  epochs: 100
+  patience: 10
+  grad_clip: 1.0
+  deterministic: true

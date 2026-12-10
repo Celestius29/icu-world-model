@@ -23,6 +23,15 @@ def build_model(cfg: dict, context_hours: int = 24) -> torch.nn.Module:
     if kind == "gru_classifier":
         from .gru_classifier import GRUClassifier
         return GRUClassifier(STATIC_DIM, context_hours=context_hours, **kw)
+    if kind == "grud":
+        from .gru import GRUForecaster
+        return GRUForecaster(STATIC_DIM, context_hours=context_hours, cell="grud", **kw)
+    if kind == "deepar":
+        from .deepar import DeepARForecaster
+        return DeepARForecaster(STATIC_DIM, context_hours=context_hours, **kw)
+    if kind == "mtan":
+        from .mtan import MTANForecaster
+        return MTANForecaster(STATIC_DIM, context_hours=context_hours, **kw)
     if kind == "rssm":
         from .rssm import RSSM
         return RSSM(STATIC_DIM, context_hours=context_hours, **kw)

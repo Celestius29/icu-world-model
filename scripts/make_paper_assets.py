@@ -42,6 +42,7 @@ def pm(m, s, bold=False):
 def main_table(summary: pd.DataFrame, out: Path):
     s = summary[summary.average == "all_macro"].set_index("model")
     mi = summary[summary.average == "all_micro"].set_index("model")
+    s, mi = s.loc[ORDER], mi.loc[ORDER]   # bold = best among the models shown
     best = {"mae": s.mae_mean.idxmin(), "nll": s.nll_mean.idxmin(), "crps": s.crps_mean.idxmin()}
     rows = []
     for m in ORDER:

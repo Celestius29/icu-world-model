@@ -1,0 +1,16 @@
+# Phase 1: new baselines (5 seeds) and deep ensembles of GRU / Transformer (5 members).
+# GRU and Transformer seeds 3-4 are trained here because the ensembles need them.
+defaults: {runs_root: runs, out: results, retries: 2, chunk: 256}
+jobs:
+  - {type: train, config: configs/baselines/gru.yaml, seeds: [3, 4]}
+  - {type: train, config: configs/baselines/transformer.yaml, seeds: [3, 4]}
+  - {type: eval, config: configs/baselines/gru.yaml, seeds: [3, 4]}
+  - {type: eval, config: configs/baselines/transformer.yaml, seeds: [3, 4]}
+  - {type: eval, config: configs/ensembles/gru_ens.yaml, seeds: [0]}
+  - {type: eval, config: configs/ensembles/transformer_ens.yaml, seeds: [0]}
+  - {type: train, config: configs/baselines/grud.yaml, seeds: [0, 1, 2, 3, 4]}
+  - {type: eval, config: configs/baselines/grud.yaml, seeds: [0, 1, 2, 3, 4]}
+  - {type: train, config: configs/baselines/mtan.yaml, seeds: [0, 1, 2, 3, 4]}
+  - {type: eval, config: configs/baselines/mtan.yaml, seeds: [0, 1, 2, 3, 4]}
+  - {type: train, config: configs/baselines/deepar.yaml, seeds: [0, 1, 2, 3, 4]}
+  - {type: eval, config: configs/baselines/deepar.yaml, seeds: [0, 1, 2, 3, 4]}

@@ -38,12 +38,13 @@ def write_metrics(df, out, tag, meta):
 
 def score_and_write(spath, out, tag, norm, seed, model, split, t0):
     st = load_store(spath)
-    df = score_store(st, norm, n_per_comp=N_PER_COMP, seed=seed)
+    npc = st.meta.get("score_n_per_comp", N_PER_COMP)
+    df = score_store(st, norm, n_per_comp=npc, seed=seed)
     df["horizon"] = df["horizon"].astype(str)
     df.insert(0, "split", split)
     df.insert(0, "seed", seed)
     df.insert(0, "model", model)
-    meta = {**st.meta, "score_seed": seed, "n_per_comp": N_PER_COMP, "store": spath.as_posix()}
+    meta = {**st.meta, "score_seed": seed, "n_per_comp": npc, "store": spath.as_posix()}
     write_metrics(df, out, tag, meta)
     pick = df[(df.variable == "all_macro") & (df.horizon == "all")].set_index("metric")["value"]
     print(f"[{tag}] macro over 36 vars ({time.time() - t0:.0f}s): " +
@@ -81,6 +82,15 @@ def main():
         data = load_split(proc, args.split)
         meta = {"model": name, "seed": args.seed, "split": args.split, "config": args.config,
                 "runs_root": args.runs_root, "context_hours": c}
+        if cfg["model"] == "ensemble":   # mixture of member seeds' stores; no GPU
+            from icuwm.models.ensemble import build_ensemble_store
+            ens = cfg["ensemble"]
+            member = yaml.safe_load(open(ens["config"]))["name"]
+            build_ensemble_store(member, ens["seeds"], args.split, args.out, spath,
+                                 {**meta, "member_config": ens["config"]},
+                                 n_per_comp=ens.get("n_per_comp", 80), seed=args.seed)
+            print(f"[{tag}] store written ({time.time() - t0:.0f}s): {spath}", flush=True)
+            return score_and_write(spath, args.out, tag, norm, args.seed, name, args.split, t0)
         fc = get_forecaster_lazy(cfg, args, proc, c)
         if hasattr(fc, "predict_to_store"):
             fc.predict_to_store(data, c, spath, meta, seed=args.seed)

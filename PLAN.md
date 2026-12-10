@@ -56,7 +56,7 @@ Acceptance: RSSM + memory test macro MAE / NLL / CRPS reproduce 0.469 / 0.848 / 
 
 ## Phase 2: Seeds 0-4
 
-- `configs/queues/phase2.yaml`: seeds 3 and 4 for GRU, Transformer, RSSM latent-only and RSSM + memory; seeds 0-4 for GRU-D and DeepAR (if not done in Phase 1).
+- `configs/queues/phase2.yaml`: seeds 3 and 4 for RSSM latent-only and RSSM + memory. (GRU/Transformer seeds 3-4 and 5 seeds of GRU-D, mTAN and DeepAR were done in Phase 1.)
 - `scripts/make_table.py`: n_seeds column; std over 5 seeds.
 - Compute: about 4 h.
 

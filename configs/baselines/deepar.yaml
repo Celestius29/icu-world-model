@@ -1,0 +1,23 @@
+# DeepAR-style autoregressive GRU (models/deepar.py). Rollouts and early-stopping
+# criterion (open-loop val mixture NLL) as for the RSSM; not tuned.
+name: deepar
+model: deepar
+data: configs/data.yaml
+device: auto
+model_args:
+  horizon: 24
+  hidden: 128
+  head_hidden: 128
+  dropout: 0.1
+  locf_skip: true
+  k_val: 16
+  n_samples: 100
+train:
+  batch_size: 64
+  eval_batch_size: 256
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  epochs: 100
+  patience: 10
+  grad_clip: 1.0
+  deterministic: true

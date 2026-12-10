@@ -17,7 +17,8 @@ import pandas as pd
 from icuwm.utils.io import atomic_write_csv
 
 HEADLINE = ["mae", "rmse", "nll", "crps", "cover50", "cover90"]
-ORDER = ["mean", "locf", "gru", "transformer", "rssm_latent", "rssm"]
+ORDER = ["mean", "locf", "gru", "gru_ens", "grud", "transformer", "transformer_ens", "mtan", "deepar",
+         "rssm_latent", "rssm"]
 
 
 def mean_std(df, keys):

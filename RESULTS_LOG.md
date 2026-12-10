@@ -20,3 +20,24 @@ Findings (numbers in `docs/audit_tables.md` and `results/audit/phase0.json`)
 - Training is bit-for-bit deterministic on this machine (same val curve, best epoch and test metrics).
 - Three design decisions had been made with test numbers visible: persistence skip, LOCF shrinkage, observation memory. All three also win clearly on val.
 - `python scripts/verify.py`: 35 stores checked, 0 problems. The regenerated paper tables are byte-identical to the committed ones.
+
+## Phase 1: Baselines (2026-12-11)
+
+Added
+- GRU-D (`models/grud.py`): a GRU-D cell inside the GRU baseline (same head, persistence skip and training settings), so the comparison isolates the decay mechanism.
+- DeepAR-style AR GRU (`models/deepar.py`): one-step-ahead training; missing inputs are filled with the model's own samples (mask 0); 100-rollout mixture forecasts scored like the RSSM; early stopping on the open-loop val NLL.
+- mTAN-style encoder-decoder (`models/mtan.py`). It was optional; one step obviously fits in 8 GB on 24 hourly bins, so it is included.
+- Deep ensembles of GRU and Transformer (`models/ensemble.py`): 5 seeds each, built from the prediction stores without a GPU. CRPS/coverage use 80 draws per member (400 total, as for the RSSM).
+- `tests/test_baselines.py`: shapes, values at masked entries ignored, no leakage from hours 24-47, GRU-D decay gradients, ensemble mixture moments.
+- No new config was tuned: all use the GRU/Transformer training settings.
+
+Runs (queue `configs/queues/phase1.yaml`, 61 jobs, 0 failures)
+- GRU-D, mTAN, DeepAR: 5 seeds each, val and test.
+- GRU and Transformer seeds 3-4 (needed as ensemble members; moved here from Phase 2).
+- The queue was paused once at your request (DeepAR seed 1, epoch 14) and resumed from `last.pt`.
+
+Findings (numbers in `docs/phase1_tables.md`, `results/phase1/summary_{val,test}.csv`)
+- RSSM + memory (3 seeds so far) is still best on macro MAE, NLL and CRPS on val and on test against every new baseline. The Transformer ensemble comes closest on NLL; mTAN comes closest among single models on MAE/CRPS.
+- GRU-D is no better than the GRU: with the shared persistence skip, input/hidden decay adds nothing measurable here.
+- The DeepAR-style AR GRU has 90% coverage close to nominal and sparse-lab MAE on a par with the Transformer ensemble, but its overall macro MAE is behind mTAN, the Transformer and the RSSM.
+- `make_table.py` now averages all available seeds, so the GRU/Transformer rows of the regenerated paper tables are 5-seed means. The paper prose still quotes the 3-seed numbers; Phase 8 regenerates the text.

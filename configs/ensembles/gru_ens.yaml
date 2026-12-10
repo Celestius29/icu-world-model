@@ -1,0 +1,9 @@
+# Deep ensemble: equal-weight mixture of the Gaussians of 5 independently trained seeds.
+# Built from the members' prediction stores (scripts/evaluate.py); membership is fixed.
+name: gru_ens
+model: ensemble
+data: configs/data.yaml
+ensemble:
+  config: configs/baselines/gru.yaml
+  seeds: [0, 1, 2, 3, 4]
+  n_per_comp: 80

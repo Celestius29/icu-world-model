@@ -33,28 +33,9 @@ class GRUEncoder(nn.Module):
         return out, hn[-1]
 
 
-class GRUForecaster(nn.Module):
-    """If ``locf_skip``: the head also sees per-variable [last value, has-value, age] from
-    the context and predicts the mean as an offset from the last observed value."""
-
-    def __init__(self, static_dim: int, context_hours: int = 24, horizon: int = 24,
-                 hidden: int = 128, layers: int = 2, dropout: float = 0.1, head_hidden: int = 256,
-                 locf_skip: bool = True):
-        super().__init__()
-        self.c, self.h, self.locf_skip = context_hours, horizon, locf_skip
-        self.enc = GRUEncoder(static_dim, hidden, layers, dropout)
-        extra = N_PERSIST if locf_skip else 0
-        self.head = GaussianHead(hidden + static_dim + extra, (horizon, N_TARGETS), hidden=head_hidden)
-
-    def forward(self, batch):
-        c = self.c
-        x, m, dl = batch["x"][:, :c], batch["m"][:, :c], batch["delta"][:, :c]
-        _, h = self.enc(x, m, dl, batch["static"])
-        if not self.locf_skip:
-            return self.head(torch.cat([h, batch["static"]], -1))
-        last, feats = last_observed(x, m, dl)
-        mu, logvar = self.head(torch.cat([h, batch["static"], feats], -1))
-        return mu + last.unsqueeze(1), logvar
+class DirectGaussianForecaster(nn.Module):
+    """Shared training/inference for models whose forward(batch) returns a direct
+    multi-horizon Gaussian (mean, logvar) of shape [B, H, 36] for hours c..c+H-1."""
 
     def _targets(self, batch):
         c = self.c
@@ -75,3 +56,34 @@ class GRUForecaster(nn.Module):
     def forecast(self, batch):
         mu, logvar = self(batch)
         return mu, logvar.exp()
+
+
+class GRUForecaster(DirectGaussianForecaster):
+    """If ``locf_skip``: the head also sees per-variable [last value, has-value, age] from
+    the context and predicts the mean as an offset from the last observed value.
+    ``cell="grud"`` swaps the encoder for GRU-D (models/grud.py); everything else is shared."""
+
+    def __init__(self, static_dim: int, context_hours: int = 24, horizon: int = 24,
+                 hidden: int = 128, layers: int = 2, dropout: float = 0.1, head_hidden: int = 256,
+                 locf_skip: bool = True, cell: str = "gru"):
+        super().__init__()
+        self.c, self.h, self.locf_skip = context_hours, horizon, locf_skip
+        if cell == "gru":
+            self.enc = GRUEncoder(static_dim, hidden, layers, dropout)
+        elif cell == "grud":
+            from .grud import GRUDEncoder
+            self.enc = GRUDEncoder(static_dim, hidden, dropout)
+        else:
+            raise ValueError(f"unknown cell {cell!r}")
+        extra = N_PERSIST if locf_skip else 0
+        self.head = GaussianHead(hidden + static_dim + extra, (horizon, N_TARGETS), hidden=head_hidden)
+
+    def forward(self, batch):
+        c = self.c
+        x, m, dl = batch["x"][:, :c], batch["m"][:, :c], batch["delta"][:, :c]
+        _, h = self.enc(x, m, dl, batch["static"])
+        if not self.locf_skip:
+            return self.head(torch.cat([h, batch["static"]], -1))
+        last, feats = last_observed(x, m, dl)
+        mu, logvar = self.head(torch.cat([h, batch["static"], feats], -1))
+        return mu + last.unsqueeze(1), logvar
