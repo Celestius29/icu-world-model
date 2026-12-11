@@ -1,0 +1,8 @@
+# Phase 2: seeds 3-4 for the two RSSM variants, so every model has 5 seeds.
+# (GRU / Transformer seeds 3-4 and GRU-D / mTAN / DeepAR were done in Phase 1.)
+defaults: {runs_root: runs, out: results, retries: 2, chunk: 256}
+jobs:
+  - {type: train, config: configs/rssm.yaml, seeds: [3, 4]}
+  - {type: eval, config: configs/rssm.yaml, seeds: [3, 4]}
+  - {type: train, config: configs/rssm_latent.yaml, seeds: [3, 4]}
+  - {type: eval, config: configs/rssm_latent.yaml, seeds: [3, 4]}

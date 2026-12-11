@@ -4,7 +4,7 @@ Usage:  python scripts/verify.py [--results results] [--no-tables] [--only REGEX
 
 For each results/store/<tag>.npz: score it again (CPU only, same scoring seed) and
 compare row by row with results/metrics/<tag>.json. Then rebuild the tables
-(scripts/make_table.py) and the paper assets (scripts/make_paper_assets.py) from those
+(scripts/make_table.py), the summary tables (scripts/summary_report.py) and the paper assets (scripts/make_paper_assets.py) from those
 metrics. Writes results/verify_report.json and exits non-zero on any mismatch.
 
 Needs only results/ (stores carry targets and the normaliser sits in results/store/),
@@ -76,8 +76,11 @@ def main():
     if report["metrics_without_store"]:
         print("metrics without a store:", report["metrics_without_store"])
     if not args.no_tables:
-        for cmd in (["scripts/make_table.py", "--results", args.results, "--split", "test"],
-                    ["scripts/make_paper_assets.py", "--results", args.results]):
+        steps = [["scripts/make_table.py", "--results", args.results, "--split", "test"]]
+        if args.results == "results":
+            steps.append(["scripts/summary_report.py"])
+        for cmd in steps + [
+                    ["scripts/make_paper_assets.py", "--results", args.results]]:
             r = subprocess.run([sys.executable] + cmd, cwd=ROOT)
             report.setdefault("steps", []).append({"cmd": cmd, "returncode": r.returncode})
             n_bad += r.returncode != 0

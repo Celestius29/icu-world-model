@@ -36,8 +36,20 @@ Runs (queue `configs/queues/phase1.yaml`, 61 jobs, 0 failures)
 - GRU and Transformer seeds 3-4 (needed as ensemble members; moved here from Phase 2).
 - The queue was paused once at your request (DeepAR seed 1, epoch 14) and resumed from `last.pt`.
 
-Findings (numbers in `docs/phase1_tables.md`, `results/phase1/summary_{val,test}.csv`)
+Findings (numbers in `docs/summary_tables.md` as of commit 484ad00, `results/summary/summary_{val,test}.csv`; regenerate with `scripts/summary_report.py`)
 - RSSM + memory (3 seeds so far) is still best on macro MAE, NLL and CRPS on val and on test against every new baseline. The Transformer ensemble comes closest on NLL; mTAN comes closest among single models on MAE/CRPS.
 - GRU-D is no better than the GRU: with the shared persistence skip, input/hidden decay adds nothing measurable here.
 - The DeepAR-style AR GRU has 90% coverage close to nominal and sparse-lab MAE on a par with the Transformer ensemble, but its overall macro MAE is behind mTAN, the Transformer and the RSSM.
 - `make_table.py` now averages all available seeds, so the GRU/Transformer rows of the regenerated paper tables are 5-seed means. The paper prose still quotes the 3-seed numbers; Phase 8 regenerates the text.
+
+## Phase 2: Seeds 0-4 (2026-12-11)
+
+Runs (queue `configs/queues/phase2.yaml`, 12 jobs, 0 failures): seeds 3-4 of RSSM + memory and RSSM latent-only, val and test. Every model now has 5 seeds; ensembles have 5 members.
+
+Changed
+- `scripts/phase1_report.py` -> `scripts/summary_report.py` (writes `docs/summary_tables.md`, `results/summary/`). `verify.py` now also rebuilds these tables.
+
+Findings (numbers in `docs/summary_tables.md`)
+- With 5 seeds, RSSM + memory is still best on macro MAE, NLL, CRPS and sparse-lab MAE on val and on test. The test-set headline moves only slightly from the 3-seed means.
+- The seed spread of RSSM + memory is small next to its gaps to the nearest baselines on MAE and NLL. Formal paired tests and bootstrap CIs come in Phase 5.
+- `python scripts/verify.py`: 85 stores checked, 0 problems.
