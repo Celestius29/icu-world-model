@@ -1,0 +1,15 @@
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+RSSM + memory minus & MAE & NLL & CRPS & Sparse-lab MAE \\
+\midrule
+LOCF & \textminus{}0.061 {\scriptsize[\textminus{}0.064, \textminus{}0.057]} & \textminus{}0.196 {\scriptsize[\textminus{}0.213, \textminus{}0.179]} & \textminus{}0.054 {\scriptsize[\textminus{}0.057, \textminus{}0.051]} & \textminus{}0.041 {\scriptsize[\textminus{}0.047, \textminus{}0.036]} \\
+GRU & \textminus{}0.038 {\scriptsize[\textminus{}0.041, \textminus{}0.035]} & \textminus{}0.330 {\scriptsize[\textminus{}0.373, \textminus{}0.292]} & \textminus{}0.031 {\scriptsize[\textminus{}0.033, \textminus{}0.029]} & \textminus{}0.044 {\scriptsize[\textminus{}0.048, \textminus{}0.040]} \\
+GRU-D & \textminus{}0.039 {\scriptsize[\textminus{}0.042, \textminus{}0.036]} & \textminus{}0.373 {\scriptsize[\textminus{}0.422, \textminus{}0.332]} & \textminus{}0.033 {\scriptsize[\textminus{}0.035, \textminus{}0.030]} & \textminus{}0.050 {\scriptsize[\textminus{}0.054, \textminus{}0.045]} \\
+Transformer & \textminus{}0.021 {\scriptsize[\textminus{}0.023, \textminus{}0.018]} & \textminus{}0.111 {\scriptsize[\textminus{}0.124, \textminus{}0.098]} & \textminus{}0.017 {\scriptsize[\textminus{}0.018, \textminus{}0.015]} & \textminus{}0.015 {\scriptsize[\textminus{}0.018, \textminus{}0.013]} \\
+mTAN & \textminus{}0.014 {\scriptsize[\textminus{}0.016, \textminus{}0.012]} & \textminus{}0.103 {\scriptsize[\textminus{}0.119, \textminus{}0.090]} & \textminus{}0.012 {\scriptsize[\textminus{}0.013, \textminus{}0.010]} & \textminus{}0.008 {\scriptsize[\textminus{}0.010, \textminus{}0.006]} \\
+DeepAR-style AR GRU & \textminus{}0.024 {\scriptsize[\textminus{}0.027, \textminus{}0.021]} & \textminus{}0.103 {\scriptsize[\textminus{}0.115, \textminus{}0.089]} & \textminus{}0.021 {\scriptsize[\textminus{}0.023, \textminus{}0.019]} & \textminus{}0.006 {\scriptsize[\textminus{}0.008, \textminus{}0.003]} \\
+GRU ensemble (5) & \textminus{}0.028 {\scriptsize[\textminus{}0.031, \textminus{}0.025]} & \textminus{}0.150 {\scriptsize[\textminus{}0.169, \textminus{}0.133]} & \textminus{}0.024 {\scriptsize[\textminus{}0.026, \textminus{}0.022]} & \textminus{}0.031 {\scriptsize[\textminus{}0.034, \textminus{}0.026]} \\
+Transformer ensemble (5) & \textminus{}0.012 {\scriptsize[\textminus{}0.014, \textminus{}0.009]} & \textminus{}0.041 {\scriptsize[\textminus{}0.053, \textminus{}0.028]} & \textminus{}0.011 {\scriptsize[\textminus{}0.013, \textminus{}0.010]} & \textminus{}0.005 {\scriptsize[\textminus{}0.008, \textminus{}0.003]} \\
+RSSM (latent only) & \textminus{}0.164 {\scriptsize[\textminus{}0.171, \textminus{}0.156]} & \textminus{}0.311 {\scriptsize[\textminus{}0.330, \textminus{}0.290]} & \textminus{}0.112 {\scriptsize[\textminus{}0.117, \textminus{}0.106]} & \textminus{}0.411 {\scriptsize[\textminus{}0.430, \textminus{}0.391]} \\
+\bottomrule
+\end{tabular}

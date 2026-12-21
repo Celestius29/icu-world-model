@@ -6,10 +6,17 @@ Model & MAE\,$\downarrow$ & NLL\,$\downarrow$ & CRPS\,$\downarrow$ & Cov.\,50 & 
 \midrule
 Mean & 0.740 & 1.379 & 0.527 & 0.53 & 0.92 & 0.763 & 1.402 \\
 LOCF & 0.528 & 1.040 & 0.396 & 0.61 & 0.91 & 0.582 & 1.073 \\
-GRU & 0.505\,{\scriptsize$\pm$\,0.001} & 1.174\,{\scriptsize$\pm$\,0.062} & 0.374\,{\scriptsize$\pm$\,0.001} & 0.52 & 0.86 & 0.524 & 0.972 \\
-Transformer & 0.488\,{\scriptsize$\pm$\,0.002} & 0.955\,{\scriptsize$\pm$\,0.002} & 0.359\,{\scriptsize$\pm$\,0.002} & 0.57 & 0.90 & 0.522 & 0.955 \\
-RSSM (latent only) & 0.632\,{\scriptsize$\pm$\,0.002} & 1.154\,{\scriptsize$\pm$\,0.003} & 0.454\,{\scriptsize$\pm$\,0.002} & 0.52 & 0.91 & 0.548 & 0.971 \\
 \midrule
+GRU & 0.505\,{\scriptsize$\pm$\,0.001} & 1.174\,{\scriptsize$\pm$\,0.062} & 0.374\,{\scriptsize$\pm$\,0.001} & 0.52 & 0.86 & 0.524 & 0.972 \\
+GRU-D & 0.507\,{\scriptsize$\pm$\,0.001} & 1.217\,{\scriptsize$\pm$\,0.033} & 0.375\,{\scriptsize$\pm$\,0.001} & 0.51 & 0.85 & 0.525 & 0.982 \\
+Transformer & 0.488\,{\scriptsize$\pm$\,0.002} & 0.955\,{\scriptsize$\pm$\,0.002} & 0.359\,{\scriptsize$\pm$\,0.002} & 0.57 & 0.90 & 0.522 & 0.955 \\
+mTAN & 0.482\,{\scriptsize$\pm$\,0.003} & 0.947\,{\scriptsize$\pm$\,0.009} & 0.354\,{\scriptsize$\pm$\,0.002} & 0.57 & 0.90 & 0.521 & 0.965 \\
+DeepAR-style AR GRU & 0.492\,{\scriptsize$\pm$\,0.002} & 0.947\,{\scriptsize$\pm$\,0.011} & 0.363\,{\scriptsize$\pm$\,0.003} & 0.59 & 0.92 & 0.550 & 0.993 \\
+\midrule
+GRU ensemble (5) & 0.495 & 0.994 & 0.366 & 0.54 & 0.88 & 0.518 & 0.922 \\
+Transformer ensemble (5) & 0.479 & 0.885 & 0.354 & 0.58 & 0.91 & 0.514 & 0.877 \\
+\midrule
+RSSM (latent only) & 0.632\,{\scriptsize$\pm$\,0.002} & 1.154\,{\scriptsize$\pm$\,0.003} & 0.454\,{\scriptsize$\pm$\,0.002} & 0.52 & 0.91 & 0.548 & 0.971 \\
 RSSM + memory (ours) & \textbf{0.468}\,{\scriptsize$\pm$\,0.002} & \textbf{0.844}\,{\scriptsize$\pm$\,0.009} & \textbf{0.342}\,{\scriptsize$\pm$\,0.002} & 0.55 & 0.90 & 0.506 & 0.844 \\
 \bottomrule
 \end{tabular}

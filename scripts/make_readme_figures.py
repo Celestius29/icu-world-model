@@ -178,7 +178,7 @@ def fig_headline(summary: pd.DataFrame, out: Path):
         ax.set_title(f"{lab}  (lower is better)", fontsize=9, color=INK, loc="left")
         ax.set_xlim(0, m.max() * 1.2)
         ax.grid(True, axis="x", color=GRID, lw=0.5)
-    fig.suptitle("Test set (PhysioNet set B, 4,000 stays), macro average over 36 variables, mean ± std over 3 seeds",
+    fig.suptitle(f"Test set (PhysioNet set B, 4,000 stays), macro average over 36 variables, mean ± std over {int(s.loc['rssm', 'n_seeds'])} seeds",
                  fontsize=9, color=INK2, x=0.01, ha="left")
     fig.tight_layout()
     fig.savefig(out / "headline_results.png", dpi=DPI)

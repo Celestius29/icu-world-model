@@ -16,9 +16,12 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 ACCENT, INK, INK2, MUTED, GRID = "#2a78d6", "#0b0b0b", "#52514e", "#8a8984", "#e4e3df"
-NAMES = {"mean": "Mean", "locf": "LOCF", "gru": "GRU", "transformer": "Transformer",
-         "rssm_latent": "RSSM (latent only)", "rssm": "RSSM + memory (ours)"}
+NAMES = {"mean": "Mean", "locf": "LOCF", "gru": "GRU", "grud": "GRU-D", "transformer": "Transformer",
+         "mtan": "mTAN", "deepar": "DeepAR-style AR GRU", "gru_ens": "GRU ensemble (5)",
+         "transformer_ens": "Transformer ensemble (5)", "rssm_latent": "RSSM (latent only)",
+         "rssm": "RSSM + memory (ours)"}
 ORDER = list(NAMES)
+GROUP_BREAKS = {"gru", "gru_ens", "rssm_latent"}   # \midrule before these rows
 SPARSE = ["Creatinine", "BUN", "Platelets", "Bilirubin", "ALT", "Na"]
 DENSE = ["HR", "MAP", "RespRate", "Urine", "Temp", "Glucose"]
 HALF = 2.65   # inches: one panel of a two-panel row at 5.5in text width
@@ -49,7 +52,7 @@ def main_table(summary: pd.DataFrame, out: Path):
         r, q = s.loc[m], mi.loc[m]
         cells = [NAMES[m]] + [pm(r[f"{k}_mean"], r[f"{k}_std"], best[k] == m) for k in ["mae", "nll", "crps"]]
         cells += [f"{r.cover50_mean:.2f}", f"{r.cover90_mean:.2f}", f"{q.mae_mean:.3f}", f"{q.nll_mean:.3f}"]
-        if m == "rssm":
+        if m in GROUP_BREAKS:
             rows.append("\\midrule")
         rows.append(" & ".join(cells) + r" \\")
     (out / "main_results.tex").write_text(
@@ -76,29 +79,236 @@ def mortality_table(mort: pd.DataFrame, out: Path):
         + "\n".join(rows) + "\n\\bottomrule\n\\end{tabular}\n", encoding="utf-8")
 
 
-def per_variable_table(byvar: pd.DataFrame, out: Path):
+def per_variable_table(byvar: pd.DataFrame, counts: dict, out: Path):
     mae = byvar[byvar.metric == "mae"].pivot_table(index="variable", columns="model", values="mean")
     raw = byvar[byvar.metric == "mae_raw"].pivot_table(index="variable", columns="model", values="mean")
-    cols = ["locf", "gru", "transformer", "rssm_latent", "rssm"]
+    cols = ["locf", "transformer_ens", "mtan", "rssm_latent", "rssm"]
     rows = []
     for v in sorted(mae.index, key=str.lower):
         best = mae.loc[v, cols].idxmin()
         cells = [v] + [f"\\textbf{{{mae.loc[v, c]:.3f}}}" if c == best else f"{mae.loc[v, c]:.3f}" for c in cols]
-        cells.append(f"{raw.loc[v, 'rssm']:.3g}")
+        cells += [f"{counts[v]['n_obs_cells']:,}".replace(",", "{,}"), f"{raw.loc[v, 'rssm']:.3g}"]
         rows.append(" & ".join(cells) + r" \\")
     (out / "per_variable.tex").write_text(
-        "\\begin{tabular}{@{}lccccc@{\\hspace{12pt}}r@{}}\n\\toprule\n"
-        " & \\multicolumn{5}{c}{MAE, normalised units} & Ours, raw \\\\\n"
+        "\\begin{tabular}{@{}lccccc@{\\hspace{10pt}}rr@{}}\n\\toprule\n"
+        " & \\multicolumn{5}{c}{MAE, normalised units} & Test & Ours, raw \\\\\n"
         "\\cmidrule(lr){2-6}\n"
-        "Variable & LOCF & GRU & Transf. & RSSM (latent) & RSSM + mem. & units \\\\\n\\midrule\n"
+        "Variable & LOCF & Transf.\\ ens. & mTAN & RSSM (latent) & RSSM + mem. & cells & units \\\\\n\\midrule\n"
         + "\n".join(rows) + "\n\\bottomrule\n\\end{tabular}\n", encoding="utf-8")
+
+
+def _ci(r, nd=3):
+    return f"{r['point']:.{nd}f} {{\\scriptsize[{r['ci95'][0]:.{nd}f}, {r['ci95'][1]:.{nd}f}]}}"
+
+
+def bootstrap_tables(an: dict, out: Path):
+    b = an["bootstrap"]
+    rows = []
+    for m in ORDER:
+        if m not in b["models"]:
+            continue
+        r = b["models"][m]
+        if m in GROUP_BREAKS:
+            rows.append("\\midrule")
+        rows.append(" & ".join([NAMES[m]] + [_ci(r[k]) for k in ("mae", "nll", "crps", "sparse_mae")]) + r" \\")
+    (out / "bootstrap.tex").write_text(
+        "\\begin{tabular}{@{}lcccc@{}}\n\\toprule\n"
+        "Model & MAE & NLL & CRPS & Sparse-lab MAE \\\\\n\\midrule\n"
+        + "\n".join(rows) + "\n\\bottomrule\n\\end{tabular}\n", encoding="utf-8")
+    rows = []
+    for m in ["locf", "gru", "grud", "transformer", "mtan", "deepar", "gru_ens", "transformer_ens", "rssm_latent"]:
+        r = b["paired_vs_rssm"][m]
+        cells = [NAMES[m]]
+        for k in ("mae", "nll", "crps", "sparse_mae"):
+            d = r[k]
+            cells.append(f"{d['diff']:+.3f} {{\\scriptsize[{d['ci95'][0]:+.3f}, {d['ci95'][1]:+.3f}]}}")
+        rows.append(" & ".join(cells) + r" \\")
+    (out / "paired.tex").write_text(
+        "\\begin{tabular}{@{}lcccc@{}}\n\\toprule\n"
+        "RSSM + memory minus & MAE & NLL & CRPS & Sparse-lab MAE \\\\\n\\midrule\n"
+        + "\n".join(rows) + "\n\\bottomrule\n\\end{tabular}\n", encoding="utf-8")
+
+
+def trend_table(an: dict, out: Path):
+    t = an["trends"]
+    ms = ["locf", "transformer_ens", "mtan", "deepar", "rssm"]
+    rows = []
+    for g in ("falling", "stable", "rising"):
+        r = t["groups"][g]
+        cells = [g, f"{r['n_patient_variable_pairs']:,}".replace(",", "{,}"), f"{r['future_change_from_last']:+.3f}"]
+        cells += [f"{r['models'][m]['mae']:.3f}" for m in ms]
+        cells += [f"{r['models'][m]['mean_residual']:+.3f}" for m in ("transformer_ens", "rssm")]
+        rows.append(" & ".join(cells) + r" \\")
+    (out / "trends.tex").write_text(
+        "\\begin{tabular}{@{}lrc ccccc cc@{}}\n\\toprule\n"
+        " & & & \\multicolumn{5}{c}{MAE} & \\multicolumn{2}{c@{}}{Mean residual $y-\\hat y$} \\\\\n"
+        "\\cmidrule(lr){4-8}\\cmidrule(l){9-10}\n"
+        "Context trend & Pairs & $\\overline{y - v}$ & LOCF & Tr.\\ ens. & mTAN & DeepAR & Ours & Tr.\\ ens. & Ours \\\\\n\\midrule\n"
+        + "\n".join(rows) + "\n\\bottomrule\n\\end{tabular}\n", encoding="utf-8")
+
+
+def baseline_hparams_table(out: Path, params: dict):
+    import yaml
+    cfgs = [("GRU", "configs/baselines/gru.yaml", "gru"), ("GRU-D", "configs/baselines/grud.yaml", "grud"),
+            ("Transformer", "configs/baselines/transformer.yaml", "transformer"),
+            ("mTAN", "configs/baselines/mtan.yaml", "mtan"), ("DeepAR-style", "configs/baselines/deepar.yaml", "deepar"),
+            ("RSSM", "configs/rssm.yaml", "rssm")]
+    arch = {
+        "gru": lambda a: f"{a['layers']}-layer GRU, {a['hidden']} units; head MLP {a['head_hidden']}",
+        "grud": lambda a: f"GRU-D cell, {a['hidden']} units; head MLP {a['head_hidden']}",
+        "transformer": lambda a: (f"$d$={a['d_model']}, {a['heads']} heads, {a['enc_layers']}+{a['dec_layers']} layers, "
+                                  f"FF {a['ff']}; head MLP {a['head_hidden']}"),
+        "mtan": lambda a: (f"{a['n_ref']} ref.\\ times, {a['heads']} heads, $d_t$={a['d_time']}, "
+                           f"bi-GRU {a['hidden']}; head MLP {a['head_hidden']}"),
+        "deepar": lambda a: f"GRU cell {a['hidden']}; head MLP {a['head_hidden']}; {a['n_samples']} rollouts",
+        "rssm": lambda a: f"$h$ {a['deter']}, $z$ {a['stoch']}, MLPs {a['hidden']}; {a['n_samples']} rollouts",
+    }
+    rows = []
+    for name, path, key in cfgs:
+        c = yaml.safe_load(open(path))
+        a, t = c["model_args"], c["train"]
+        drop = a.get("dropout", "--")
+        rows.append(f"{name} & {arch[key](a)} & {drop} & {t['lr']:g} & {t['batch_size']} & "
+                    f"{t['grad_clip']:g} & {t['patience']} / {t['epochs']} & {params[key] / 1000:.0f}k \\\\")
+    (out / "hparams_baselines.tex").write_text(
+        "\\begin{tabular}{@{}llcccccr@{}}\n\\toprule\n"
+        "Model & Architecture & Dropout & LR & Batch & Clip & Patience / max ep. & Params \\\\\n\\midrule\n"
+        + "\n".join(rows) + "\n\\bottomrule\n\\end{tabular}\n", encoding="utf-8")
+
+
+def _camel(*parts) -> str:
+    return "".join(str(p).replace("_", " ").title().replace(" ", "") for p in parts)
+
+
+def numbers(summary, byh, byvar, mort, an, facts, audit, params, epoch_sec, out: Path):
+    """paper/tables/numbers.tex: every number quoted in the prose, as a macro."""
+    N = {}
+    f3 = lambda x: f"{x:.3f}"
+    pct = lambda x: f"{100 * x:.1f}"
+    # data facts
+    for k in ("n_stays", "n_train", "n_val", "n_test"):
+        N[_camel(k)] = f"{facts[k]:,}".replace(",", "{,}")
+    N["MortalityPct"] = f"{100 * facts['mortality_rate']:.0f}"
+    N["MissingAllPct"] = pct(facts["missing_frac_all"])
+    N["MissingHrPct"] = pct(facts["missing_frac"]["HR"])
+    N["MissingCholPct"] = pct(facts["missing_frac"]["Cholesterol"])
+    N["PhRawMax"] = f"{facts['ph_raw_max']:g}"
+    N["PhAboveFourteen"] = str(facts["ph_n_above_14"])
+    N["PhRemoved"] = str(facts["ph_removed_out_of_range"])
+    N["TempRawMin"] = f"{facts['temp_raw_min']:g}"
+    N["TempRemoved"] = str(facts["temp_removed_out_of_range"])
+    # main results (test)
+    mac = summary[summary.average == "all_macro"].set_index("model")
+    mic = summary[summary.average == "all_micro"].set_index("model")
+    for m in mac.index:
+        r, q = mac.loc[m], mic.loc[m]
+        for k in ("mae", "nll", "crps"):
+            N[_camel("res", m, k)] = f3(r[f"{k}_mean"])
+            N[_camel("res", m, k, "sd")] = f3(r[f"{k}_std"])
+            N[_camel("res", m, "micro", k)] = f3(q[f"{k}_mean"])
+        N[_camel("res", m, "cov fifty")] = f3(r.cover50_mean)
+        N[_camel("res", m, "cov ninety")] = f3(r.cover90_mean)
+        N[_camel("res", m, "micro cov fifty")] = f3(q.cover50_mean)
+        N[_camel("res", m, "micro cov ninety")] = f3(q.cover90_mean)
+        if not np.isnan(r.get("nll_gauss_mean", np.nan)):
+            N[_camel("res", m, "nll gauss")] = f3(r.nll_gauss_mean)
+        N[_camel("res", m, "seeds")] = str(int(r.n_seeds))
+    shown = [m for m in ORDER if m in mac.index]
+    N["CovFiftyMicroMin"] = f"{mic.loc[shown, 'cover50_mean'].min():.2f}"
+    N["CovFiftyMicroMax"] = f"{mic.loc[shown, 'cover50_mean'].max():.2f}"
+    N["CovFiftyMacroMin"] = f"{mac.loc[shown, 'cover50_mean'].min():.2f}"
+    N["CovFiftyMacroMax"] = f"{mac.loc[shown, 'cover50_mean'].max():.2f}"
+    b = an["bootstrap"]
+    best = b["best_baseline_on_val"]
+    for k in ("mae", "nll", "crps"):
+        N[_camel("best", k, "name")] = NAMES[best[k]]
+    bm = best["mae"]
+    N["RelMaeVsBest"] = f"{100 * (1 - mac.loc['rssm', 'mae_mean'] / mac.loc[bm, 'mae_mean']):.0f}"
+    N["RelMaeVsLocf"] = f"{100 * (1 - mac.loc['rssm', 'mae_mean'] / mac.loc['locf', 'mae_mean']):.0f}"
+    N["NBoot"] = f"{b['n_boot']:,}".replace(",", "{,}")
+    for m, r in b["models"].items():
+        for k, v in r.items():
+            N[_camel("bs", m, k, "lo")] = f3(v["ci95"][0])
+            N[_camel("bs", m, k, "hi")] = f3(v["ci95"][1])
+    for m, r in b["paired_vs_rssm"].items():
+        for k, v in r.items():
+            N[_camel("pd", m, k)] = f"{v['diff']:+.3f}"
+            N[_camel("pd", m, k, "lo")] = f"{v['ci95'][0]:+.3f}"
+            N[_camel("pd", m, k, "hi")] = f"{v['ci95'][1]:+.3f}"
+            N[_camel("pd", m, k, "frac")] = f"{v['frac_rssm_better']:.3f}"
+    # horizon
+    hz = byh[(byh.metric == "mae") & byh.model.isin(shown)].pivot_table(index="horizon", columns="model", values="mean")
+    best_h = hz.idxmin(axis=1)
+    N["HzRssmBestHours"] = str(int((best_h == "rssm").sum()))
+    N["HzNHours"] = str(len(hz))
+    N["HzHourOneBestName"] = NAMES[best_h.iloc[0]]
+    N["HzHourOneBest"] = f3(hz.iloc[0].min())
+    N["HzHourOneRssm"] = f3(hz.iloc[0]["rssm"])
+    notbest = [int(h) for h in hz.index[best_h != "rssm"]]
+    N["HzRssmNotBestHours"] = ", ".join(map(str, notbest)) if notbest else "none"
+    # per variable
+    mae = byvar[byvar.metric == "mae"].pivot_table(index="variable", columns="model", values="mean")
+    for v in ("Creatinine", "Platelets", "Bilirubin", "BUN"):
+        for m in ("rssm_latent", "locf", "rssm"):
+            N[_camel("pv", v, m)] = f3(mae.loc[v, m])
+    dense_diff = (mae.loc[DENSE, "rssm"] - mae.loc[DENSE, "rssm_latent"])
+    N["DenseMaxWorse"] = f3(max(dense_diff.max(), 0.0))
+    N["DenseMaxWorseVar"] = str(dense_diff.idxmax())
+    N["TempGain"] = f3(-dense_diff["Temp"])
+    N["GlucoseGain"] = f3(-dense_diff["Glucose"])
+    beat = mae["rssm"] <= mae[bm]
+    N["NVarsBeatBest"] = str(int(beat.sum()))
+    exc = list(mae.index[~beat])
+    cnt = b and an["bootstrap"]["counts"]
+    N["ExceptVars"] = ", ".join(f"{v} ({cnt[v]['n_obs_cells']:,} cells)".replace(",", "{,}") for v in exc) or "none"
+    N["NExceptVars"] = str(len(exc))
+    for v in ("Cholesterol", "TroponinI", "TroponinT"):
+        N[_camel("cells", v)] = f"{cnt[v]['n_obs_cells']:,}".replace(",", "{,}")
+        N[_camel("patients", v)] = f"{cnt[v]['n_patients']:,}".replace(",", "{,}")
+    # mortality
+    mo = mort.set_index("model")
+    for k, tag in [("mortality_gru", "gru"), ("rssm_latent_probe_hz", "latent"), ("rssm_probe_hz", "hz"),
+                   ("rssm_probe_state", "state")]:
+        N[_camel("mort", tag, "auroc")] = f3(mo.loc[k, "auroc"])
+        N[_camel("mort", tag, "auroc sd")] = f3(mo.loc[k, "auroc_sd"])
+        N[_camel("mort", tag, "auprc")] = f3(mo.loc[k, "auprc"])
+    N["MortSeeds"] = str(int(mo["n_seeds"].min()))
+    N["MortGap"] = f"{mo.loc['mortality_gru', 'auroc'] - mo.loc['rssm_probe_state', 'auroc']:.3f}"
+    N["MortPrevalencePct"] = f"{100 * mo['prevalence'].iloc[0]:.1f}"
+    # audit (validation re-checks)
+    ch = audit["val_rechecks"]
+    N["AuditGruSkipMae"] = f3(ch["gru_persistence_skip"]["mae"]["skip"]["mean"])
+    N["AuditGruNoSkipMae"] = f3(ch["gru_persistence_skip"]["mae"]["no_skip"]["mean"])
+    N["AuditLocfValMae"] = f3(ch["rssm_memory"]["mae"]["locf"]["mean"])
+    N["AuditLocfShrinkNll"] = f3(ch["locf_shrinkage"]["nll"]["shrink30"]["mean"])
+    N["AuditLocfNoShrinkNll"] = f3(ch["locf_shrinkage"]["nll"]["no_shrink"]["mean"])
+    N["AuditMemValMae"] = f3(ch["rssm_memory"]["mae"]["memory"]["mean"])
+    N["AuditLatentValMae"] = f3(ch["rssm_memory"]["mae"]["latent_only"]["mean"])
+    # trends
+    t = an["trends"]
+    N["TrendNVars"] = str(len(t["variables"]))
+    N["TrendVars"] = ", ".join(t["variables"])
+    for g in ("falling", "stable", "rising"):
+        r = t["groups"][g]
+        N[_camel("tr", g, "chg")] = f"{r['future_change_from_last']:+.3f}"
+        for m in ("locf", "transformer_ens", "mtan", "deepar", "rssm"):
+            N[_camel("tr", g, m, "mae")] = f3(r["models"][m]["mae"])
+            N[_camel("tr", g, m, "res")] = f"{r['models'][m]['mean_residual']:+.3f}"
+    # model sizes and timing
+    for k, v in params.items():
+        N[_camel("params", k)] = f"{v / 1000:.0f}k"
+    N["RssmEpochSec"] = f"{epoch_sec:.0f}"
+    lines = ["% generated by scripts/make_paper_assets.py from results/; do not edit"]
+    lines += [f"\\newcommand{{\\{k}}}{{{v}}}" for k, v in sorted(N.items())]
+    (out / "numbers.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return N
 
 
 # ------------------------------------------------------------------ figures
 def fig_horizon(byh: pd.DataFrame, out: Path, ext="pdf", **kw):
     d = byh[byh.metric == "mae"]
     fig, ax = plt.subplots(figsize=(HALF, 2.05))
-    for m, c, lw, a in [("locf", INK2, 1.0, 1.0), ("gru", MUTED, 1.0, 0.9), ("transformer", MUTED, 1.0, 0.55),
+    for m, c, lw, a in [("locf", INK2, 1.0, 1.0), ("gru", MUTED, 1.0, 0.9), ("transformer_ens", MUTED, 1.0, 0.55),
                         ("rssm_latent", MUTED, 1.0, 0.3), ("rssm", ACCENT, 1.8, 1.0)]:
         r = d[d.model == m].sort_values("horizon")
         ls = (0, (3, 1.5)) if m == "gru" else "-"
@@ -132,7 +342,7 @@ def fig_per_variable(byvar: pd.DataFrame, out: Path, ext="pdf", **kw):
     ax.set_yticklabels(vs)
     ax.set_xlim(0, 0.85)
     ax.set_ylim(min(ys) - 0.7, max(ys) + 1.1)
-    ax.set_xlabel("MAE (normalised, 3-seed mean)")
+    ax.set_xlabel("MAE (normalised, 5-seed mean)")
     ax.grid(True, axis="x", color=GRID, lw=0.4)
     ax.text(0.84, ys[0] + 0.55, "sparse labs", ha="right", fontsize=6.5, color=INK2, fontweight="bold")
     ax.text(0.84, ys[len(SPARSE)] + 0.55, "dense vitals", ha="right", fontsize=6.5, color=INK2, fontweight="bold")
@@ -148,7 +358,7 @@ def fig_per_variable(byvar: pd.DataFrame, out: Path, ext="pdf", **kw):
 
 def fig_calibration(summary: pd.DataFrame, out: Path, ext="pdf", **kw):
     s = summary[summary.average == "all_micro"].set_index("model")
-    fig, ax = plt.subplots(figsize=(HALF, 1.75))
+    fig, ax = plt.subplots(figsize=(HALF, 2.5))
     for i, m in enumerate(ORDER[::-1]):
         c = ACCENT if m == "rssm" else MUTED
         ax.plot([s.loc[m, "cover50_mean"], s.loc[m, "cover90_mean"]], [i, i], color=GRID, lw=0.9)
@@ -227,7 +437,25 @@ def fig_forecasts(res: Path, data_cfg: str, out: Path):
     plt.close(fig)
 
 
+def typeset_minus(table_dir: Path):
+    """Print negative numbers with a real minus sign instead of a hyphen.
+
+    Only a '-' that starts a number in running text is changed: one preceded by
+    a letter, digit or brace (e.g. 1e-3, 10^{-4}) is left alone.
+    """
+    import re
+
+    pat = re.compile(r"(?<![\w}^-])(?<!\^\{)-(?=\d)")
+    for f in table_dir.glob("*.tex"):
+        txt = f.read_text(encoding="utf-8")
+        new = pat.sub(r"\\textminus{}", txt)
+        if new != txt:
+            f.write_text(new, encoding="utf-8")
+
+
 def main():
+    import json
+
     ap = argparse.ArgumentParser()
     ap.add_argument("--results", default="results")
     ap.add_argument("--out", default="paper")
@@ -240,13 +468,22 @@ def main():
     byh = pd.read_csv(res / "by_horizon.csv")
     byvar = pd.read_csv(res / "by_variable.csv")
     mort = pd.read_csv(res / "mortality.csv")
+    an = json.load(open(res / "analysis" / "paper_analysis.json"))
+    facts = json.load(open(res / "analysis" / "data_facts.json"))
+    audit = json.load(open(res / "audit" / "phase0.json"))
+    params, epoch_sec = facts["params"], facts["rssm_epoch_sec"]
     main_table(summary, out / "tables")
     mortality_table(mort, out / "tables")
-    per_variable_table(byvar, out / "tables")
+    per_variable_table(byvar, an["bootstrap"]["counts"], out / "tables")
+    bootstrap_tables(an, out / "tables")
+    trend_table(an, out / "tables")
+    baseline_hparams_table(out / "tables", params)
+    numbers(summary, byh, byvar, mort, an, facts, audit, params, epoch_sec, out / "tables")
     fig_horizon(byh, out / "figures")
     fig_per_variable(byvar, out / "figures")
     fig_calibration(summary, out / "figures")
     fig_forecasts(res, args.data, out / "figures")
+    typeset_minus(out / "tables")
     print(f"wrote figures and tables to {out}")
 
 

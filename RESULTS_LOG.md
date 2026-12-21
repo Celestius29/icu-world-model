@@ -53,3 +53,29 @@ Findings (numbers in `docs/summary_tables.md`)
 - With 5 seeds, RSSM + memory is still best on macro MAE, NLL, CRPS and sparse-lab MAE on val and on test. The test-set headline moves only slightly from the 3-seed means.
 - The seed spread of RSSM + memory is small next to its gaps to the nearest baselines on MAE and NLL. Formal paired tests and bootstrap CIs come in Phase 5.
 - `python scripts/verify.py`: 85 stores checked, 0 problems.
+
+## Paper revision after external review (2026-12-21)
+
+Requested outside the phase plan: apply an external reviewer's comments on the preprint. Not a phase; Phases 3-8 are unchanged.
+
+Runs (queue `configs/queues/mortality5.yaml`, 0 failures)
+- Mortality GRU seeds 3-4 and the mortality probes for seeds 3-4, so `results/mortality.csv` is now 5 seeds.
+
+Added
+- `src/icuwm/eval/bootstrap.py`: patient-level bootstrap of seed-averaged macro metrics from the prediction stores (same replicates for every model, so paired differences are valid).
+- `scripts/paper_analysis.py` -> `results/analysis/paper_analysis.json`: 95% bootstrap intervals (1,000 replicates) for MAE / NLL / CRPS / sparse-lab MAE; paired differences vs the memory RSSM; per-variable observed test-cell counts; error by context-window trend (falling / stable / rising, tertiles of the validation slopes).
+- `scripts/data_facts.py` -> `results/analysis/data_facts.json`: dataset counts, missingness, pH and temperature cleaning facts, parameter counts, RSSM epoch time.
+- `scripts/make_paper_assets.py`: new tables (paired, bootstrap, trends, baseline hyperparameters), observed-cell counts in the per-variable table, all 11 models in the main table, and `paper/tables/numbers.tex`, a macro for every number quoted in the paper text. Negative numbers are typeset with a real minus sign.
+- `scripts/verify.py` also re-runs `data_facts.py` and `paper_analysis.py` (`--no-bootstrap` to skip the ~15-min bootstrap).
+
+Paper (`paper/main.tex`)
+- Every number in the prose is now a generated macro; no hand-typed results remain.
+- Rewritten abstract, introduction and contributions; related-work gap paragraph; design rationale (deterministic memory, 24/24 h, K = 4/16/100) and a scoped Markov statement; ELBO vs open-loop explanation; data access and pH note; probe details; expanded limitations; scoped discussion and conclusion; version line.
+- Removed the incorrect claim that set B was used "only for the final evaluation" (see `docs/audit.md`). The test-exposure disclosure itself is still waiting for the user's decision.
+
+Findings
+- Memory RSSM vs the best baseline on val (Transformer ensemble), test, paired bootstrap: MAE -0.012 [-0.014, -0.009], NLL -0.041 [-0.053, -0.028], CRPS -0.011 [-0.013, -0.010]. All paired intervals against every baseline exclude 0.
+- Per variable, the Transformer ensemble beats the memory RSSM on BUN, Creatinine, Platelets and Cholesterol (45 test cells). The old "35 of 36 variables" claim (vs the single Transformer, 3 seeds) no longer holds against the ensemble.
+- Trends: short-term context trends partly reverse on average (rising -0.173, falling +0.150 from the last value). The learned models anticipate this (memory RSSM mean residual -0.012 rising, +0.046 falling) and the memory RSSM has the lowest MAE in all three groups. The earlier draft claim that trends continue and models undershoot was wrong at the population level and was not used.
+- Mortality, 5 seeds: full-state probe 0.802 +/- 0.010, latent-only RSSM 0.798, memory RSSM latent components 0.713, supervised GRU 0.825.
+- At forecast hours 1-2 the DeepAR-style model has the lowest micro MAE; the memory RSSM is lowest at the other 22.

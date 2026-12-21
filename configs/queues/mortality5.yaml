@@ -1,0 +1,8 @@
+# Mortality probes and GRU classifier for seeds 3-4 (seeds 0-2 were run before Phase 0).
+defaults: {runs_root: runs, out: results, retries: 2}
+jobs:
+  - {type: train, config: configs/mortality_gru.yaml, seeds: [3, 4]}
+  - {type: cmd, id: mortality_seed3, done: results/mortality/seed3.csv,
+     cmd: [python, scripts/mortality.py, --rssm, configs/rssm.yaml, configs/rssm_latent.yaml, --gru, configs/mortality_gru.yaml, --seed, "3"]}
+  - {type: cmd, id: mortality_seed4, done: results/mortality/seed4.csv,
+     cmd: [python, scripts/mortality.py, --rssm, configs/rssm.yaml, configs/rssm_latent.yaml, --gru, configs/mortality_gru.yaml, --seed, "4"]}

@@ -1,0 +1,12 @@
+\begin{tabular}{@{}llcccccr@{}}
+\toprule
+Model & Architecture & Dropout & LR & Batch & Clip & Patience / max ep. & Params \\
+\midrule
+GRU & 2-layer GRU, 128 units; head MLP 256 & 0.1 & 0.001 & 64 & 1 & 10 / 100 & 755k \\
+GRU-D & GRU-D cell, 128 units; head MLP 256 & 0.1 & 0.001 & 64 & 1 & 10 / 100 & 609k \\
+Transformer & $d$=128, 4 heads, 2+2 layers, FF 256; head MLP 128 & 0.1 & 0.0005 & 64 & 1 & 10 / 100 & 727k \\
+mTAN & 24 ref.\ times, 2 heads, $d_t$=32, bi-GRU 128; head MLP 128 & 0.1 & 0.001 & 64 & 1 & 10 / 100 & 283k \\
+DeepAR-style & GRU cell 128; head MLP 128; 100 rollouts & 0.1 & 0.001 & 64 & 1 & 10 / 100 & 173k \\
+RSSM & $h$ 128, $z$ 32, MLPs 128; 100 rollouts & -- & 0.001 & 64 & 10 & 15 / 150 & 262k \\
+\bottomrule
+\end{tabular}

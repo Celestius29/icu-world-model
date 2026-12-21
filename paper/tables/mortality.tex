@@ -2,10 +2,10 @@
 \toprule
 Features from hours 0--24 & AUROC & AUPRC \\
 \midrule
-GRU classifier, trained end-to-end for mortality & 0.826\,{\scriptsize$\pm$\,0.003} & 0.446\,{\scriptsize$\pm$\,0.007} \\
+GRU classifier, trained end-to-end for mortality & 0.825\,{\scriptsize$\pm$\,0.003} & 0.446\,{\scriptsize$\pm$\,0.005} \\
 \midrule
-RSSM (latent only): linear probe on $[\bm{h}, \bm{\mu}_z]$ & 0.795\,{\scriptsize$\pm$\,0.002} & 0.400\,{\scriptsize$\pm$\,0.005} \\
-RSSM + memory: linear probe on $[\bm{h}, \bm{\mu}_z]$ & 0.701\,{\scriptsize$\pm$\,0.021} & 0.290\,{\scriptsize$\pm$\,0.015} \\
-RSSM + memory: linear probe on $[\bm{h}, \bm{\mu}_z, \bm{l}]$ & 0.800\,{\scriptsize$\pm$\,0.012} & 0.419\,{\scriptsize$\pm$\,0.016} \\
+RSSM (latent only): linear probe on $[\bm{h}, \bm{\mu}_z]$ & 0.798\,{\scriptsize$\pm$\,0.006} & 0.401\,{\scriptsize$\pm$\,0.007} \\
+RSSM + memory: linear probe on $[\bm{h}, \bm{\mu}_z]$ & 0.713\,{\scriptsize$\pm$\,0.025} & 0.296\,{\scriptsize$\pm$\,0.019} \\
+RSSM + memory: linear probe on $[\bm{h}, \bm{\mu}_z, \bm{l}]$ & 0.802\,{\scriptsize$\pm$\,0.010} & 0.421\,{\scriptsize$\pm$\,0.014} \\
 \bottomrule
 \end{tabular}

@@ -23,10 +23,11 @@
 ## TL;DR
 
 - **Problem.** ICU time series are irregular and mostly missing: about **80% of hourly cells are empty**, and many labs are measured once a day or less. We want *calibrated probabilistic forecasts* of a patient's next 24 hours from their first 24 hours.
-- **Finding.** A standard recurrent state-space world model (RSSM, as in Dreamer/PlaNet) is the best model on dense vital signs. On sparse labs, however, it is **2–3× worse than simply carrying the last value forward**. Its compressed latent state *forgets* a value measured once, many hours earlier.
+- **Finding.** A standard recurrent state-space world model (RSSM, as in Dreamer/PlaNet) forecasts dense vital signs well. On sparse labs, however, it is **2–3× worse than simply carrying the last value forward**. Its compressed latent state *forgets* a value measured once, many hours earlier.
 - **Fix.** Add a deterministic **observation memory** `l_t` to the Markov state. It holds each variable's last value, whether one exists, and its age. Observations update it during filtering, and it stays frozen during imagination. The model remains a proper state-space world model.
-- **Result.** On the held-out PhysioNet 2012 set B (4,000 stays, 3 seeds), the model is **best on every headline metric**: MAE **0.469**, NLL **0.848**, CRPS **0.343**. That beats the Transformer (0.489 / 0.956 / 0.360), GRU and LOCF baselines, with **calibrated 90% intervals (coverage 0.901)**. Its MAE is at or below the Transformer's on **35 of 36 variables**.
-- **Bonus.** A linear probe on the frozen 24-hour state predicts in-hospital mortality with **AUROC 0.800**, without any mortality training. A GRU trained end-to-end for that task alone reaches 0.826.
+- **Result.** On the held-out PhysioNet 2012 set B (4,000 stays, 5 seeds), the model has the lowest macro MAE **0.468**, NLL **0.844** and CRPS **0.342** of all models compared, including GRU-D, mTAN-style, DeepAR-style and 5-member deep ensembles. The strongest baseline, a Transformer ensemble, reaches 0.479 / 0.885 / 0.354; the margins are small, but patient-level bootstrap intervals of the paired differences exclude zero. The 90% intervals are calibrated (coverage 0.900).
+- **Not solved.** The memory stores a level. Like every baseline, the model forecasts nearly flat trajectories for individual patients whose vitals keep rising.
+- **Representation probe.** A linear probe on the frozen 24-hour state (including the memory) predicts in-hospital mortality with **AUROC 0.802**, without any mortality training; on the latent components alone it reaches only 0.713. A GRU trained end-to-end for mortality reaches 0.825.
 
 ## Contents
 
@@ -145,7 +146,7 @@ All metrics are computed on observed target entries in hours 25–48, in normali
 - **Macro** (mean over 36 variables, each variable counts equally) and **micro** (all observed entries) averages.
 - **Mortality.** Test AUROC/AUPRC with 1,000× bootstrap 95% CIs. Each probe is an L2 logistic regression on frozen RSSM features, with C tuned on validation.
 
-Learned models use 3 seeds (0, 1, 2) with deterministic cuDNN. Results are reported as mean ± std across seeds.
+Learned models use 5 seeds (0–4) with deterministic cuDNN. Results are reported as mean ± std across seeds. `scripts/paper_analysis.py` adds 95% patient-level bootstrap intervals (1,000 resamples of the test patients) for every model and for the paired differences against the memory RSSM, plus error by context-window trend.
 
 ## Results
 
@@ -155,14 +156,19 @@ Learned models use 3 seeds (0, 1, 2) with deterministic cuDNN. Results are repor
 
 | Model | Seeds | MAE ↓ | NLL ↓ | CRPS ↓ | Cov. 50% | Cov. 90% |
 |---|---|---|---|---|---|---|
-| Mean | – | 0.740 | 1.379 | 0.527 | 0.526 | 0.917 |
+| Mean | – | 0.740 | 1.379 | 0.527 | 0.526 | 0.916 |
 | LOCF | – | 0.528 | 1.040 | 0.396 | 0.605 | 0.907 |
-| GRU | 3 | 0.506 ± 0.001 | 1.217 ± 0.029 | 0.374 ± 0.001 | 0.517 | 0.854 |
-| Transformer | 3 | 0.489 ± 0.002 | 0.956 ± 0.001 | 0.360 ± 0.002 | 0.573 | 0.901 |
-| RSSM latent-only (ablation) | 3 | 0.632 ± 0.003 | 1.155 ± 0.003 | 0.454 ± 0.002 | 0.522 | 0.907 |
-| **RSSM + memory (ours)** | 3 | **0.469 ± 0.001** | **0.848 ± 0.010** | **0.343 ± 0.001** | 0.554 | 0.901 |
+| GRU | 5 | 0.505 ± 0.001 | 1.174 ± 0.062 | 0.374 ± 0.001 | 0.523 | 0.859 |
+| GRU-D | 5 | 0.507 ± 0.001 | 1.217 ± 0.033 | 0.375 ± 0.001 | 0.512 | 0.850 |
+| Transformer | 5 | 0.488 ± 0.002 | 0.955 ± 0.002 | 0.359 ± 0.002 | 0.571 | 0.900 |
+| mTAN-style | 5 | 0.482 ± 0.003 | 0.947 ± 0.009 | 0.354 ± 0.002 | 0.566 | 0.898 |
+| DeepAR-style AR GRU | 5 | 0.492 ± 0.002 | 0.947 ± 0.011 | 0.363 ± 0.003 | 0.591 | 0.917 |
+| GRU ensemble (5) | – | 0.495 | 0.994 | 0.366 | 0.541 | 0.880 |
+| Transformer ensemble (5) | – | 0.479 | 0.885 | 0.354 | 0.583 | 0.911 |
+| RSSM latent-only (ablation) | 5 | 0.632 ± 0.002 | 1.154 ± 0.003 | 0.454 ± 0.002 | 0.524 | 0.908 |
+| **RSSM + memory (ours)** | 5 | **0.468 ± 0.002** | **0.844 ± 0.009** | **0.342 ± 0.002** | 0.548 | 0.900 |
 
-Macro average over 36 variables, in normalised units. Micro averages rank the models the same way: MAE / NLL of 0.507 / 0.848 for ours, 0.522 / 0.951 for the Transformer, and 0.582 / 1.073 for LOCF. The gaps to the Transformer are about 10× the seed-to-seed spread.
+Macro average over 36 variables, in normalised units, from `results/summary.csv`. Micro averages rank the models the same way on MAE: 0.506 for ours, 0.514 for the Transformer ensemble and 0.582 for LOCF. Paired bootstrap differences against the Transformer ensemble (ours minus it): MAE −0.012 [−0.014, −0.009], NLL −0.041 [−0.053, −0.028], CRPS −0.011 [−0.013, −0.010] (`results/analysis/paper_analysis.json`).
 
 ### The memory fixes sparse labs without hurting dense vitals
 
@@ -172,12 +178,16 @@ Macro average over 36 variables, in normalised units. Micro averages rank the mo
 <td width="50%"><img src="assets/mae_by_horizon.png" alt="MAE by horizon"><br><img src="assets/calibration.png" alt="Calibration"></td>
 </tr>
 <tr>
-<td><sub><b>Per-variable MAE.</b> Hollow: latent-only RSSM. Blue: with memory. Bar: LOCF. On sparse labs the latent-only model is 2–3× worse than LOCF, while the memory model matches or beats it: Creatinine 0.205 vs 0.206, Bilirubin 0.283 vs 0.342, Platelets 0.315 vs 0.359. On dense vitals both RSSMs beat LOCF clearly.</sub></td>
-<td><sub><b>Top: MAE by forecast horizon</b> (bands = ±1 std over seeds); the model is best from hour 2 onward; at hour 1 the GRU is marginally ahead (0.400 vs 0.406). <b>Bottom: interval coverage</b> vs nominal 50%/90% (dashed). The proposed model's 90% intervals are calibrated (0.901).</sub></td>
+<td><sub><b>Per-variable MAE.</b> Hollow: latent-only RSSM. Blue: with memory. Bar: LOCF. On sparse labs the latent-only model is 2–3× worse than LOCF, while the memory model matches or beats it: Creatinine 0.205 vs 0.206, Bilirubin 0.284 vs 0.342, Platelets 0.316 vs 0.359 (5-seed means). On dense vitals both RSSMs beat LOCF clearly.</sub></td>
+<td><sub><b>Top: MAE by forecast horizon</b> (bands = ±1 std over seeds); the model has the lowest micro MAE at 22 of 24 forecast hours; at hours 1–2 the DeepAR-style model is ahead (hour 1: 0.378 vs 0.407). <b>Bottom: interval coverage</b> vs nominal 50%/90% (dashed). The proposed model's 90% intervals are calibrated (0.900 macro).</sub></td>
 </tr>
 </table>
 
-Per-variable results for all 36 variables, in both normalised and clinical units, are in the [paper](paper/main.pdf) (Table 3) and `results/by_variable.csv`. The only variable where the Transformer is better is Cholesterol (0.557 vs 0.588), which is observed in under 1% of forecast cells.
+Per-variable results for all 36 variables, with the number of observed test cells behind each, are in the [paper](paper/main.pdf) (Appendix A) and `results/by_variable.csv`. The Transformer ensemble has lower MAE than ours on 4 variables: BUN, Creatinine, Platelets and Cholesterol (the last has only 45 observed test cells).
+
+### Trends in the context window
+
+Grouping (patient, variable) pairs by the slope of their first-24-hour observations shows that short-term trends partly *reverse* on average (rising: −0.173, falling: +0.150 from the last value, normalised units). The learned models anticipate this, and the memory RSSM has the lowest MAE in the falling, stable and rising groups, but every model is worse on trending than on stable patients, and none continues the trend for individual patients whose vitals keep rising (bottom row of the paper's Figure 3).
 
 ### Qualitative comparison: what the memory changes
 
@@ -198,14 +208,14 @@ Same four test patients. Look at the right-most column (Creatinine). Without the
 
 <p align="center"><img src="assets/mortality.png" width="90%" alt="Mortality AUROC and AUPRC"></p>
 
-| Features from hours 0–24 | AUROC | AUPRC |
+| Features from hours 0–24 (5 seeds) | AUROC | AUPRC |
 |---|---|---|
-| GRU classifier (supervised, end-to-end) | 0.826 ± 0.003 | 0.446 ± 0.007 |
-| **RSSM + memory, linear probe on [h, z, l]** | 0.800 ± 0.012 | 0.419 ± 0.016 |
-| RSSM latent-only, linear probe on [h, z] | 0.795 ± 0.002 | 0.400 ± 0.005 |
-| RSSM + memory, linear probe on [h, z] only | 0.701 ± 0.021 | 0.290 ± 0.015 |
+| GRU classifier (supervised, end-to-end) | 0.825 ± 0.003 | 0.446 ± 0.005 |
+| **RSSM + memory, linear probe on [h, z, l]** | 0.802 ± 0.010 | 0.421 ± 0.014 |
+| RSSM latent-only, linear probe on [h, z] | 0.798 ± 0.006 | 0.401 ± 0.007 |
+| RSSM + memory, linear probe on [h, z] only | 0.713 ± 0.025 | 0.296 ± 0.019 |
 
-The world model is trained only to forecast physiology. A *linear* probe on its frozen state still comes within ~0.03 AUROC of a model trained for mortality alone. A side effect is also visible: once the memory exists, patient-level lab information moves out of (h, z) and into l. A fair probe therefore uses the full Markov state.
+The world model is trained only to forecast physiology. A *linear* probe on its frozen state comes within ~0.02 AUROC of a model trained for mortality alone. Once the memory exists, patient-level lab information moves out of (h, z) and into l, so a fair probe uses the full state. This is a representation probe, not a clinical mortality model.
 
 ## Reproduce
 
@@ -216,7 +226,7 @@ git clone https://github.com/Celestius29/icu-world-model.git && cd icu-world-mod
 # Python 3.10. Install PyTorch for your CUDA first (tested: torch 2.11.0+cu128), then:
 pip install -r requirements.txt
 pip install -e .
-python -m pytest -q          # 13 unit tests: preprocessing, metrics, RSSM memory (no data needed)
+python -m pytest -q          # unit tests: preprocessing, metrics, RSSM memory, infrastructure, baselines (no data needed)
 ```
 
 ### Data
@@ -236,6 +246,8 @@ bash scripts/run_all.sh            # 3 seeds, ~4 h on an RTX 5070 laptop GPU
 SEEDS="0" bash scripts/run_all.sh  # single seed
 ```
 
+`run_all.sh` covers the original models. The full set reported above (all baselines, 5 seeds, ensembles, 5-seed mortality) is run by the queues `configs/queues/phase0.yaml`, `phase1.yaml`, `phase2.yaml` and `mortality5.yaml`.
+
 **Crash-safe runs.** Long runs go through a resumable queue. Each job is a subprocess.
 Re-running the queue skips finished jobs (done markers: `summary.json` for training,
 `results/metrics/<tag>.json` for evaluation), and interrupted training resumes from `last.pt`.
@@ -251,8 +263,11 @@ python scripts/run_queue.py configs/queues/phase0.yaml             # run (resuma
 predictions, and then the tables and paper assets are rebuilt:
 
 ```bash
-python scripts/verify.py        # or: make verify   -> results/verify_report.json
+python scripts/verify.py                 # or: make verify   -> results/verify_report.json (~20 min, CPU)
+python scripts/verify.py --no-bootstrap  # skip re-running the patient bootstrap
 ```
+
+`verify.py` also rebuilds `results/analysis/data_facts.json` (dataset counts, cleaning facts, parameter counts) and `results/analysis/paper_analysis.json` (bootstrap intervals, paired differences, per-variable cell counts, trend strata). `scripts/make_paper_assets.py` turns these into `paper/tables/*.tex`, including `numbers.tex`, which defines a LaTeX macro for every number quoted in the paper text.
 
 <details>
 <summary>Step by step</summary>
@@ -307,10 +322,12 @@ src/icuwm/
   models/           baselines, GRU, GRU-D, Transformer, mTAN, DeepAR, ensembles, RSSM (+ memory),
                     mortality GRU, heads, registry
   train/            training loop, losses (masked NLL, ELBO, mixture NLL), seeding/config utils
-  eval/             metrics (MAE/RMSE/NLL/CRPS/coverage), prediction store, flat scoring, mortality probes, plots
+  eval/             metrics (MAE/RMSE/NLL/CRPS/coverage), prediction store, flat scoring, patient bootstrap,
+                    mortality probes, plots
   utils/            atomic (crash-safe) file writes
 scripts/            download_outcomes, preprocess, train, evaluate, run_queue, verify, mortality,
-                    make_table, plot_forecasts, make_paper_assets, make_readme_figures, run_all.sh
+                    make_table, summary_report, data_facts, paper_analysis, plot_forecasts,
+                    make_paper_assets, make_readme_figures, run_all.sh
 configs/queues/     job lists for scripts/run_queue.py
 tests/              test_preprocess.py, test_metrics.py, test_rssm.py, test_infra.py, test_baselines.py
 docs/               cleaning_rules.md, data_report.md (generated), audit.md, audit_tables.md (generated)
@@ -323,7 +340,9 @@ runs/, results/     generated, git-ignored
 
 - **Scope.** One dataset and a 48-hour window. MIMIC-IV / eICU and longer horizons are next.
 - **Rare labs.** Dense vitals dominate the training loss, and labs seen in under 1% of cells have noisy metrics.
-- **Frozen memory.** It carries values forward but cannot extrapolate trends.
+- **Frozen memory.** It carries a level forward; any trend must come from the latent dynamics, which miss patients whose trends continue.
+- **Baselines.** CSDI, TimeGrad and GRU-ODE-Bayes were not run (compute); baselines were not tuned.
+- **Ablations pending.** The open-loop loss, the memory's age/flag parts and the rollout count K have not been ablated yet.
 - **No actions yet.** Conditioning on interventions (ventilation, drugs) would enable "what-if" forecasts.
 
 ## Citation and acknowledgements

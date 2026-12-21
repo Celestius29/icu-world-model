@@ -1,6 +1,6 @@
 """Recompute every metric from the saved prediction stores and check the stored results.
 
-Usage:  python scripts/verify.py [--results results] [--no-tables] [--only REGEX]
+Usage:  python scripts/verify.py [--results results] [--no-tables] [--no-bootstrap] [--only REGEX]
 
 For each results/store/<tag>.npz: score it again (CPU only, same scoring seed) and
 compare row by row with results/metrics/<tag>.json. Then rebuild the tables
@@ -58,6 +58,8 @@ def main():
     ap.add_argument("--results", default="results")
     ap.add_argument("--only", default=None, help="regex on store tag")
     ap.add_argument("--no-tables", action="store_true")
+    ap.add_argument("--no-bootstrap", action="store_true",
+                    help="reuse results/analysis/paper_analysis.json instead of recomputing it")
     args = ap.parse_args()
     res = ROOT / args.results
     norm = Normalizer.from_dict(json.load(open(res / "store" / "norm_stats.json")))
@@ -79,6 +81,9 @@ def main():
         steps = [["scripts/make_table.py", "--results", args.results, "--split", "test"]]
         if args.results == "results":
             steps.append(["scripts/summary_report.py"])
+            steps.append(["scripts/data_facts.py"])
+            if not args.no_bootstrap:   # patient bootstrap + trend strata (~15 min on CPU)
+                steps.append(["scripts/paper_analysis.py", "--results", args.results])
         for cmd in steps + [
                     ["scripts/make_paper_assets.py", "--results", args.results]]:
             r = subprocess.run([sys.executable] + cmd, cwd=ROOT)
