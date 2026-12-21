@@ -57,7 +57,7 @@ class RSSM(nn.Module):
                  beta: float = 1.0, beta_warmup_epochs: int = 10, free_nats: float = 1.0,
                  kl_balance: float = 0.8, lambda_open: float = 1.0, k_train: int = 4,
                  k_val: int = 16, n_samples: int = 100, use_mechvent_action: bool = False,
-                 persist_state: bool = True):
+                 persist_state: bool = True, mem_offset: bool = True):
         super().__init__()
         self.c, self.h = context_hours, horizon
         self.deter, self.stoch = deter, stoch
@@ -75,6 +75,7 @@ class RSSM(nn.Module):
         self.embed = mlp(INPUT_DIM, hidden, embed, layers=2)
         self.post_net = mlp(deter + embed, hidden, 2 * stoch, layers=2)
         self.persist = persist_state
+        self.mem_offset = mem_offset   # False: memory is a decoder input only (ablation)
         extra = N_PERSIST if persist_state else 0
         self.decoder = GaussianHead(deter + stoch + extra, (N_TARGETS,), hidden=hidden)
 
@@ -84,10 +85,13 @@ class RSSM(nn.Module):
         return torch.cat([last, has, age / DELTA_SCALE], -1)
 
     def _decode(self, h, z, lfeat):
-        """p(x_t | h_t, z_t[, l_{t-1}]). With memory: mean = last value + learned offset."""
+        """p(x_t | h_t, z_t[, l_{t-1}]). With memory: mean = last value + learned offset
+        (or, with mem_offset=False, the memory is only an input to the decoder MLP)."""
         if not self.persist:
             return self.decoder(torch.cat([h, z], -1))
         mu, lv = self.decoder(torch.cat([h, z, lfeat], -1))
+        if not self.mem_offset:
+            return mu, lv
         return mu + lfeat[..., :N_TARGETS], lv
 
     # ---- schedule -----------------------------------------------------------------
@@ -191,8 +195,9 @@ class RSSM(nn.Module):
         kl = (a * kl_lhs.clamp_min(self.free_nats) + (1 - a) * kl_rhs.clamp_min(self.free_nats)).sum()
 
         yf, mf = self._targets(batch, self.c, self.c + self.h)
-        mu_o, lv_o = self._open_loop(batch, post, self.k_train)
-        open_nll = self._mixture_nll_sum(yf, mf, mu_o, lv_o)
+        with torch.set_grad_enabled(torch.is_grad_enabled() and self.lambda_open > 0):
+            mu_o, lv_o = self._open_loop(batch, post, self.k_train)   # logged even if unweighted
+            open_nll = self._mixture_nll_sum(yf, mf, mu_o, lv_o)
         n_f = mf.sum().clamp_min(1.0)
 
         loss = (recon + self._beta_now * kl) / n_obs + self.lambda_open * open_nll / n_f

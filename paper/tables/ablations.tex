@@ -1,0 +1,13 @@
+\begin{tabular}{@{}lcccc@{\hspace{8pt}}cc@{}}
+\toprule
+ & \multicolumn{4}{c}{Test, macro (mean $\pm$ std, 3 seeds)} & \multicolumn{2}{c@{}}{Difference to main model} \\
+\cmidrule(lr){2-5}\cmidrule(l){6-7}
+Variant & MAE & NLL & CRPS & Sparse-lab MAE & MAE & NLL \\
+\midrule
+RSSM + memory (main model) & 0.469\,{\scriptsize$\pm$\,0.001} & 0.848\,{\scriptsize$\pm$\,0.010} & 0.343\,{\scriptsize$\pm$\,0.001} & 0.319\,{\scriptsize$\pm$\,0.002} & -- & -- \\
+\midrule
+No open-loop loss ($\lambda=0$) & 0.507\,{\scriptsize$\pm$\,0.001} & 1.251\,{\scriptsize$\pm$\,0.026} & 0.384\,{\scriptsize$\pm$\,0.001} & 0.346\,{\scriptsize$\pm$\,0.002} & +0.039 {\scriptsize[+0.036, +0.041]} & +0.403 {\scriptsize[+0.378, +0.427]} \\
+Memory as decoder input only & 0.488\,{\scriptsize$\pm$\,0.002} & 0.890\,{\scriptsize$\pm$\,0.018} & 0.355\,{\scriptsize$\pm$\,0.002} & 0.369\,{\scriptsize$\pm$\,0.009} & +0.019 {\scriptsize[+0.014, +0.024]} & +0.042 {\scriptsize[+0.027, +0.058]} \\
+No memory (latent only) & 0.632\,{\scriptsize$\pm$\,0.003} & 1.155\,{\scriptsize$\pm$\,0.003} & 0.454\,{\scriptsize$\pm$\,0.002} & 0.728\,{\scriptsize$\pm$\,0.009} & +0.163 {\scriptsize[+0.155, +0.170]} & +0.307 {\scriptsize[+0.286, +0.325]} \\
+\bottomrule
+\end{tabular}

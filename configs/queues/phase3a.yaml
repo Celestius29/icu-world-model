@@ -1,0 +1,10 @@
+# Phase 3a (reduced, agreed with the user): the two ablations most likely to be asked for,
+# 3 seeds each. Selection is on validation as for the main model; test is evaluated for reporting.
+#   no_open:    lambda_open = 0 (filtering ELBO only)
+#   input_only: memory fed to the decoder without the "last + offset" mean
+defaults: {runs_root: runs, out: results, retries: 2, chunk: 256}
+jobs:
+  - {type: train, config: configs/ablations/no_open.yaml, seeds: [0, 1, 2]}
+  - {type: train, config: configs/ablations/input_only.yaml, seeds: [0, 1, 2]}
+  - {type: eval, config: configs/ablations/no_open.yaml, seeds: [0, 1, 2]}
+  - {type: eval, config: configs/ablations/input_only.yaml, seeds: [0, 1, 2]}

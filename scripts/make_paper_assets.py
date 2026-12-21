@@ -176,11 +176,39 @@ def baseline_hparams_table(out: Path, params: dict):
         + "\n".join(rows) + "\n\\bottomrule\n\\end{tabular}\n", encoding="utf-8")
 
 
+ABL_NAMES = {"rssm": "RSSM + memory (main model)", "abl_no_open": "No open-loop loss ($\\lambda=0$)",
+             "abl_input_only": "Memory as decoder input only", "rssm_latent": "No memory (latent only)"}
+
+
+def ablation_table(abl: dict, out: Path):
+    """Ablations, test split, seeds 0-2: mean +- std over seeds, and paired bootstrap
+    differences (variant minus main model) for MAE and NLL."""
+    rows = []
+    for m in ["rssm", "abl_no_open", "abl_input_only", "rssm_latent"]:
+        t = abl["variants"][m]["test"]
+        cells = [ABL_NAMES[m]] + [pm(t[k]["mean"], t[k]["std"]) for k in ("mae", "nll", "crps", "sparse_mae")]
+        if m == "rssm":
+            cells += ["--", "--"]
+        else:
+            d = abl["paired_vs_rssm_test"][m]
+            cells += [f"{d[k]['diff']:+.3f} {{\\scriptsize[{d[k]['ci95'][0]:+.3f}, {d[k]['ci95'][1]:+.3f}]}}"
+                      for k in ("mae", "nll")]
+        rows.append(" & ".join(cells) + r" \\")
+        if m == "rssm":
+            rows.append("\\midrule")
+    (out / "ablations.tex").write_text(
+        "\\begin{tabular}{@{}lcccc@{\\hspace{8pt}}cc@{}}\n\\toprule\n"
+        " & \\multicolumn{4}{c}{Test, macro (mean $\\pm$ std, 3 seeds)} & \\multicolumn{2}{c@{}}{Difference to main model} \\\\\n"
+        "\\cmidrule(lr){2-5}\\cmidrule(l){6-7}\n"
+        "Variant & MAE & NLL & CRPS & Sparse-lab MAE & MAE & NLL \\\\\n\\midrule\n"
+        + "\n".join(rows) + "\n\\bottomrule\n\\end{tabular}\n", encoding="utf-8")
+
+
 def _camel(*parts) -> str:
     return "".join(str(p).replace("_", " ").title().replace(" ", "") for p in parts)
 
 
-def numbers(summary, byh, byvar, mort, an, facts, audit, params, epoch_sec, out: Path):
+def numbers(summary, byh, byvar, mort, an, facts, audit, params, epoch_sec, out: Path, abl=None):
     """paper/tables/numbers.tex: every number quoted in the prose, as a macro."""
     N = {}
     f3 = lambda x: f"{x:.3f}"
@@ -228,6 +256,7 @@ def numbers(summary, byh, byvar, mort, an, facts, audit, params, epoch_sec, out:
     N["NBoot"] = f"{b['n_boot']:,}".replace(",", "{,}")
     for m, r in b["models"].items():
         for k, v in r.items():
+            N[_camel("bs", m, k)] = f3(v["point"])
             N[_camel("bs", m, k, "lo")] = f3(v["ci95"][0])
             N[_camel("bs", m, k, "hi")] = f3(v["ci95"][1])
     for m, r in b["paired_vs_rssm"].items():
@@ -294,6 +323,26 @@ def numbers(summary, byh, byvar, mort, an, facts, audit, params, epoch_sec, out:
         for m in ("locf", "transformer_ens", "mtan", "deepar", "rssm"):
             N[_camel("tr", g, m, "mae")] = f3(r["models"][m]["mae"])
             N[_camel("tr", g, m, "res")] = f"{r['models'][m]['mean_residual']:+.3f}"
+    # ablations (seeds 0-2)
+    if abl is not None:
+        short = {"rssm": "main", "abl_no_open": "no open", "abl_input_only": "input only", "rssm_latent": "latent"}
+        for m, tag in short.items():
+            v = abl["variants"][m]
+            for split in ("val", "test"):
+                for k in ("mae", "nll", "crps", "sparse_mae"):
+                    N[_camel("abl", tag, split, k)] = f3(v[split][k]["mean"])
+            N[_camel("abl", tag, "best epochs")] = ", ".join(map(str, v["best_epoch"]))
+            if "val_curve" in v:
+                vc = v["val_curve"]
+                N[_camel("abl", tag, "curve first")] = f"{np.mean([c['first'] for c in vc]):.2f}"
+                N[_camel("abl", tag, "curve last")] = f"{np.mean([c['last'] for c in vc]):.2f}"
+                N[_camel("abl", tag, "curve epochs")] = f"{min(c['n_epochs'] for c in vc)}"
+            if m != "rssm":
+                for k, d in abl["paired_vs_rssm_test"][m].items():
+                    N[_camel("abl", tag, "diff", k)] = f"{d['diff']:+.3f}"
+                    N[_camel("abl", tag, "diff", k, "lo")] = f"{d['ci95'][0]:+.3f}"
+                    N[_camel("abl", tag, "diff", k, "hi")] = f"{d['ci95'][1]:+.3f}"
+        N["AblSeeds"] = str(len(abl["seeds"]))
     # model sizes and timing
     for k, v in params.items():
         N[_camel("params", k)] = f"{v / 1000:.0f}k"
@@ -472,13 +521,17 @@ def main():
     facts = json.load(open(res / "analysis" / "data_facts.json"))
     audit = json.load(open(res / "audit" / "phase0.json"))
     params, epoch_sec = facts["params"], facts["rssm_epoch_sec"]
+    abl_path = res / "analysis" / "ablations.json"
+    abl = json.load(open(abl_path)) if abl_path.exists() else None
+    if abl is not None:
+        ablation_table(abl, out / "tables")
     main_table(summary, out / "tables")
     mortality_table(mort, out / "tables")
     per_variable_table(byvar, an["bootstrap"]["counts"], out / "tables")
     bootstrap_tables(an, out / "tables")
     trend_table(an, out / "tables")
     baseline_hparams_table(out / "tables", params)
-    numbers(summary, byh, byvar, mort, an, facts, audit, params, epoch_sec, out / "tables")
+    numbers(summary, byh, byvar, mort, an, facts, audit, params, epoch_sec, out / "tables", abl)
     fig_horizon(byh, out / "figures")
     fig_per_variable(byvar, out / "figures")
     fig_calibration(summary, out / "figures")

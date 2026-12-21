@@ -84,6 +84,7 @@ def main():
             steps.append(["scripts/data_facts.py"])
             if not args.no_bootstrap:   # patient bootstrap + trend strata (~15 min on CPU)
                 steps.append(["scripts/paper_analysis.py", "--results", args.results])
+                steps.append(["scripts/ablation_analysis.py", "--results", args.results])
         for cmd in steps + [
                     ["scripts/make_paper_assets.py", "--results", args.results]]:
             r = subprocess.run([sys.executable] + cmd, cwd=ROOT)

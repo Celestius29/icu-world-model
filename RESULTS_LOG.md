@@ -79,3 +79,18 @@ Findings
 - Trends: short-term context trends partly reverse on average (rising -0.173, falling +0.150 from the last value). The learned models anticipate this (memory RSSM mean residual -0.012 rising, +0.046 falling) and the memory RSSM has the lowest MAE in all three groups. The earlier draft claim that trends continue and models undershoot was wrong at the population level and was not used.
 - Mortality, 5 seeds: full-state probe 0.802 +/- 0.010, latent-only RSSM 0.798, memory RSSM latent components 0.713, supervised GRU 0.825.
 - At forecast hours 1-2 the DeepAR-style model has the lowest micro MAE; the memory RSSM is lowest at the other 22.
+
+## Phase 3a: Two ablations, 3 seeds (2026-12-22)
+
+Reduced from the planned Phase 3 with the user's agreement: only the two ablations a reviewer is most likely to ask for, 3 seeds each. Age/flag ablations and K in {1, 16} are deferred.
+
+Added
+- `rssm.py`: `mem_offset` flag (default true = main model). With `mem_offset: false` the memory is a decoder input only, without the `last +` anchor. With `lambda_open: 0` the open-loop term is still computed and logged, without gradients.
+- `configs/ablations/{no_open,input_only}.yaml`, queue `configs/queues/phase3a.yaml` (18 jobs, 0 failures).
+- `scripts/ablation_analysis.py` -> `results/analysis/ablations.json` (seeds 0-2 for every variant, including the main model; per-seed macro metrics; paired patient-bootstrap differences on test; validation curves). Run by `verify.py` unless `--no-bootstrap`.
+- `make_paper_assets.py`: `paper/tables/ablations.tex` and `\Abl...` macros. Paper: ablation paragraph and table in Results; method, discussion and limitations updated.
+- `tests/test_rssm.py::test_ablation_flags`; `scripts/keep_awake.py` (copied from the scratchpad so it survives cleanups).
+
+Findings (test, seeds 0-2, variant minus main model, 95% bootstrap CI)
+- No open-loop loss: the validation forecast NLL rises from 1.70 (epoch 1) to 6.35 (epoch 16), so early stopping selects epoch 1 for all seeds. MAE +0.039 [+0.036, +0.041], NLL +0.403 [+0.378, +0.427]. The ELBO alone does not train the prior to forecast.
+- Memory as decoder input only: MAE +0.019 [+0.014, +0.024], NLL +0.042 [+0.027, +0.058], sparse-lab MAE +0.051 [+0.044, +0.058]. It keeps most of the gain over latent-only (sparse-lab 0.369 vs 0.728) but is slightly worse than LOCF on sparse labs (0.360).

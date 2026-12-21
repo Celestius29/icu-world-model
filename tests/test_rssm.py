@@ -43,3 +43,26 @@ def test_forecast_shapes_and_positive_variance():
     mu, var = model.forecast(_batch())
     assert mu.shape == var.shape == (5, 3, 24, N_TARGETS)
     assert torch.all(var > 0)
+
+
+def test_ablation_flags():
+    """mem_offset=False drops the 'last +' anchor; lambda_open=0 gives the open-loop term no gradient."""
+    batch = _batch()
+    torch.manual_seed(0)
+    base = RSSM(12, deter=16, stoch=4, hidden=16, embed=16)
+    torch.manual_seed(0)
+    inp = RSSM(12, deter=16, stoch=4, hidden=16, embed=16, mem_offset=False)
+    h, z = torch.zeros(3, 16), torch.zeros(3, 4)
+    lfeat = torch.cat([torch.full((3, N_TARGETS), 2.0), torch.ones(3, N_TARGETS),
+                       torch.zeros(3, N_TARGETS)], -1)
+    mu_b, _ = base._decode(h, z, lfeat)
+    mu_i, _ = inp._decode(h, z, lfeat)
+    assert torch.allclose(mu_b - mu_i, torch.full_like(mu_b, 2.0))   # same weights, minus the anchor
+
+    torch.manual_seed(0)
+    no_open = RSSM(12, deter=16, stoch=4, hidden=16, embed=16, lambda_open=0.0)
+    no_open.set_epoch(20)
+    loss, logs = no_open.loss(batch)
+    assert torch.isfinite(loss) and torch.isfinite(logs["open_nll"])
+    assert not logs["open_nll"].requires_grad
+    loss.backward()

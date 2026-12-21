@@ -189,6 +189,17 @@ Per-variable results for all 36 variables, with the number of observed test cell
 
 Grouping (patient, variable) pairs by the slope of their first-24-hour observations shows that short-term trends partly *reverse* on average (rising: −0.173, falling: +0.150 from the last value, normalised units). The learned models anticipate this, and the memory RSSM has the lowest MAE in the falling, stable and rising groups, but every model is worse on trending than on stable patients, and none continues the trend for individual patients whose vitals keep rising (bottom row of the paper's Figure 3).
 
+### Ablations (3 seeds each, test set)
+
+| Variant | MAE | NLL | Sparse-lab MAE | Selected epochs |
+|---|---|---|---|---|
+| RSSM + memory (main model, seeds 0–2) | 0.469 | 0.848 | 0.319 | 19, 54, 55 |
+| No open-loop loss (λ = 0) | 0.507 | 1.251 | 0.346 | 1, 1, 1 |
+| Memory as decoder input only (no `last +` anchor) | 0.488 | 0.890 | 0.369 | 53, 35, 66 |
+| No memory (latent only) | 0.632 | 1.155 | 0.728 | 63, 85, 51 |
+
+Without the open-loop loss, the validation forecast NLL rises from 1.70 to 6.35 as the ELBO trains, so early stopping keeps epoch 1 for every seed: the prior is never trained to produce useful rollouts. Feeding the memory to the decoder without anchoring the mean at the remembered value keeps most of the gain over the latent-only model but loses its edge over persistence on sparse labs (0.369 vs LOCF's 0.360). All paired bootstrap differences exclude zero (`results/analysis/ablations.json`, `scripts/ablation_analysis.py`). The age/flag components and the rollout count K were not ablated.
+
 ### Qualitative comparison: what the memory changes
 
 | RSSM + memory (ours) | RSSM latent-only (ablation) |
@@ -246,7 +257,7 @@ bash scripts/run_all.sh            # 3 seeds, ~4 h on an RTX 5070 laptop GPU
 SEEDS="0" bash scripts/run_all.sh  # single seed
 ```
 
-`run_all.sh` covers the original models. The full set reported above (all baselines, 5 seeds, ensembles, 5-seed mortality) is run by the queues `configs/queues/phase0.yaml`, `phase1.yaml`, `phase2.yaml` and `mortality5.yaml`.
+`run_all.sh` covers the original models. The full set reported above (all baselines, 5 seeds, ensembles, 5-seed mortality) is run by the queues `configs/queues/phase0.yaml`, `phase1.yaml`, `phase2.yaml`, `mortality5.yaml` and `phase3a.yaml` (ablations).
 
 **Crash-safe runs.** Long runs go through a resumable queue. Each job is a subprocess.
 Re-running the queue skips finished jobs (done markers: `summary.json` for training,
@@ -326,7 +337,8 @@ src/icuwm/
                     mortality probes, plots
   utils/            atomic (crash-safe) file writes
 scripts/            download_outcomes, preprocess, train, evaluate, run_queue, verify, mortality,
-                    make_table, summary_report, data_facts, paper_analysis, plot_forecasts,
+                    make_table, summary_report, data_facts, paper_analysis, ablation_analysis,
+                    keep_awake, plot_forecasts,
                     make_paper_assets, make_readme_figures, run_all.sh
 configs/queues/     job lists for scripts/run_queue.py
 tests/              test_preprocess.py, test_metrics.py, test_rssm.py, test_infra.py, test_baselines.py
@@ -342,7 +354,7 @@ runs/, results/     generated, git-ignored
 - **Rare labs.** Dense vitals dominate the training loss, and labs seen in under 1% of cells have noisy metrics.
 - **Frozen memory.** It carries a level forward; any trend must come from the latent dynamics, which miss patients whose trends continue.
 - **Baselines.** CSDI, TimeGrad and GRU-ODE-Bayes were not run (compute); baselines were not tuned.
-- **Ablations pending.** The open-loop loss, the memory's age/flag parts and the rollout count K have not been ablated yet.
+- **Ablations.** The open-loop loss and the anchored decoder were ablated (3 seeds); the memory's age/flag parts and the rollout count K were not.
 - **No actions yet.** Conditioning on interventions (ventilation, drugs) would enable "what-if" forecasts.
 
 ## Citation and acknowledgements
