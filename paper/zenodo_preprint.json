@@ -1,0 +1,44 @@
+{
+  "metadata": {
+    "upload_type": "publication",
+    "publication_type": "preprint",
+    "title": "Remembering What Was Measured: An Observation-Memory State-Space World Model for Probabilistic Forecasting of Irregular ICU Time Series",
+    "publication_date": "2026-12-22",
+    "version": "2",
+    "language": "eng",
+    "creators": [
+      {
+        "name": "Mitra, Nilanjan",
+        "affiliation": "Defence Institute of Advanced Technology (DIAT), Pune, India"
+      },
+      {
+        "name": "Dhavale, Sunita",
+        "affiliation": "Defence Institute of Advanced Technology (DIAT), Pune, India"
+      }
+    ],
+    "description": "Recurrent state-space models (RSSMs) learn a latent state that is updated by observations and can be rolled forward without them, a natural fit for forecasting patient trajectories. We study them on the PhysioNet/CinC Challenge 2012 ICU data (8,000 stays, 37 variables, 79.8% of hourly cells empty) on a fixed task: given the first 24 hours, forecast hours 25-48 for 36 variables. A latent-only RSSM forecasts frequently measured vital signs well. On infrequently measured laboratory values, however, it is two to three times less accurate than carrying the last observation forward, because the latent state does not reliably retain a value that was measured once, many hours earlier. We therefore add an explicit observation memory to the state. For each variable it holds the last observed value, a flag for whether one exists, and the time since it was measured. Observations update it during filtering, and during imagination it is held fixed apart from its age. Over 5 training seeds on the held-out set, the memory RSSM has the lowest macro-averaged MAE (0.468), negative log-likelihood (0.844) and CRPS (0.342) of the models we compared: LOCF, GRU, GRU-D, Transformer, mTAN-style and DeepAR-style forecasters, and five-member deep ensembles. Patient-level bootstrap intervals for the paired differences exclude zero. The margins over the strongest baseline, a Transformer ensemble, are small (about 2% in MAE), and the model still forecasts nearly flat trajectories for individual patients whose vital signs keep rising. As a representation probe, a linear classifier on the frozen 24-hour state predicts in-hospital mortality with AUROC 0.802 when it uses the full state including the memory, but only 0.713 when it uses the latent components alone. A GRU trained only for mortality reaches 0.825.",
+    "license": "cc-by-4.0",
+    "access_right": "open",
+    "keywords": [
+      "world models",
+      "state-space models",
+      "probabilistic forecasting",
+      "clinical time series",
+      "irregular sampling",
+      "intensive care unit",
+      "PhysioNet 2012"
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "10.5281/zenodo.25523427",
+        "relation": "isSupplementedBy",
+        "resource_type": "software"
+      },
+      {
+        "identifier": "https://physionet.org/content/challenge-2012/",
+        "relation": "references",
+        "resource_type": "dataset"
+      }
+    ]
+  }
+}
