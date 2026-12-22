@@ -7,7 +7,15 @@ Outcomes-*.txt
 # generated
 /data/
 /runs/
-/results/
+/results/*
+# aggregate metrics are published (no patient-level data); prediction stores stay local
+!/results/summary.csv
+!/results/by_variable.csv
+!/results/by_horizon.csv
+!/results/mortality.csv
+!/results/metrics_long.csv
+!/results/verify_report.json
+!/results/analysis/
 # python
 __pycache__/
 *.py[cod]

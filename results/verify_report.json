@@ -1,0 +1,717 @@
+{
+ "metrics_without_store": [],
+ "n_problems": 0,
+ "steps": [
+  {
+   "cmd": [
+    "scripts/make_table.py",
+    "--results",
+    "results",
+    "--split",
+    "test"
+   ],
+   "returncode": 0
+  },
+  {
+   "cmd": [
+    "scripts/summary_report.py"
+   ],
+   "returncode": 0
+  },
+  {
+   "cmd": [
+    "scripts/data_facts.py"
+   ],
+   "returncode": 0
+  },
+  {
+   "cmd": [
+    "scripts/make_paper_assets.py",
+    "--results",
+    "results"
+   ],
+   "returncode": 0
+  }
+ ],
+ "stores": [
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "abl_input_only_seed0_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "abl_input_only_seed0_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "abl_input_only_seed1_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "abl_input_only_seed1_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "abl_input_only_seed2_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "abl_input_only_seed2_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "abl_no_open_seed0_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "abl_no_open_seed0_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "abl_no_open_seed1_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "abl_no_open_seed1_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "abl_no_open_seed2_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "abl_no_open_seed2_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "audit_gru_noskip_seed0_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "audit_gru_noskip_seed1_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "audit_gru_noskip_seed2_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "audit_locf_noshrink_seed0_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "audit_transformer_noskip_seed0_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "audit_transformer_noskip_seed1_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "audit_transformer_noskip_seed2_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "deepar_seed0_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "deepar_seed0_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "deepar_seed1_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "deepar_seed1_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "deepar_seed2_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "deepar_seed2_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "deepar_seed3_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "deepar_seed3_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "deepar_seed4_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "deepar_seed4_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "gru_ens_seed0_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "gru_ens_seed0_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "gru_seed0_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "gru_seed0_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "gru_seed1_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "gru_seed1_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "gru_seed2_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "gru_seed2_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "gru_seed3_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "gru_seed3_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "gru_seed4_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "gru_seed4_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "grud_seed0_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "grud_seed0_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "grud_seed1_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "grud_seed1_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "grud_seed2_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "grud_seed2_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "grud_seed3_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "grud_seed3_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "grud_seed4_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "grud_seed4_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "locf_seed0_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "locf_seed0_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "mean_seed0_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "mean_seed0_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "mtan_seed0_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "mtan_seed0_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "mtan_seed1_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "mtan_seed1_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "mtan_seed2_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "mtan_seed2_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "mtan_seed3_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "mtan_seed3_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "mtan_seed4_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "mtan_seed4_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "rssm_latent_seed0_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "rssm_latent_seed0_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "rssm_latent_seed1_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "rssm_latent_seed1_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "rssm_latent_seed2_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "rssm_latent_seed2_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "rssm_latent_seed3_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "rssm_latent_seed3_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "rssm_latent_seed4_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "rssm_latent_seed4_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "rssm_seed0_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "rssm_seed0_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "rssm_seed1_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "rssm_seed1_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "rssm_seed2_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "rssm_seed2_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "rssm_seed3_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "rssm_seed3_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "rssm_seed4_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "rssm_seed4_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "transformer_ens_seed0_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 506,
+   "status": "ok",
+   "tag": "transformer_ens_seed0_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "transformer_seed0_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "transformer_seed0_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "transformer_seed1_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "transformer_seed1_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "transformer_seed2_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "transformer_seed2_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "transformer_seed3_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "transformer_seed3_val"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "transformer_seed4_test"
+  },
+  {
+   "examples": [],
+   "n_mismatch": 0,
+   "n_rows": 444,
+   "status": "ok",
+   "tag": "transformer_seed4_val"
+  }
+ ]
+}

@@ -1,0 +1,55 @@
+\documentclass[10pt]{letter}
+% Cover letter for the CMPB submission. Numbers come from ../tables/numbers.tex,
+% the same generated file the manuscript uses. Build: tectonic -X compile cover_letter.tex
+\usepackage[a4paper,margin=2.2cm,top=1.8cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext}
+\usepackage{microtype}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{xurl}
+\usepackage[colorlinks=true,urlcolor=black]{hyperref}
+\makeatletter\def\input@path{{../}}\makeatother
+\input{tables/numbers.tex}
+\newcommand{\authortodo}[1]{\textcolor{red}{\textbf{[#1]}}}
+\setlength{\parskip}{5pt}
+
+\signature{Nilanjan Mitra\\
+Defence Institute of Advanced Technology (DIAT), Pune, India\\
+\href{mailto:nilanjanm29@gmail.com}{nilanjanm29@gmail.com}\\
+on behalf of both authors}
+\address{Nilanjan Mitra and Sunita Dhavale\\
+Defence Institute of Advanced Technology (DIAT)\\
+Pune, India}
+\date{\today}
+
+\begin{document}
+\begin{letter}{The Editor\\
+\textit{Computer Methods and Programs in Biomedicine}}
+
+\opening{Dear Editor,}
+
+We submit our manuscript \textit{``Remembering What Was Measured: An Observation-Memory State-Space World Model for Probabilistic Forecasting of Irregular ICU Time Series''} for consideration as an Original Research Article in \textit{Computer Methods and Programs in Biomedicine}.
+
+Intensive care data are irregular: vital signs are recorded hourly, while many laboratory values are measured once a day or less. Latent state-space models, which learn a patient state that can be rolled forward to forecast a trajectory with its uncertainty, are a natural fit for such data, but we show that their learned state does not reliably retain a value measured many hours earlier. On the PhysioNet/CinC Challenge 2012 data, a standard recurrent state-space model is two to three times less accurate than simply carrying the last observation forward on sparse laboratory variables. We add an explicit observation memory to the model state, holding each variable's last value, whether it exists and how old it is, with fixed rules for how it evolves during filtering and forecasting.
+
+Over \ResRssmSeeds{} training seeds on the held-out set of \NTest{} patients, the resulting model has the lowest macro-averaged MAE (\ResRssmMae), negative log-likelihood (\ResRssmNll) and CRPS (\ResRssmCrps) among LOCF, GRU, GRU-D, Transformer, mTAN-style and DeepAR-style forecasters and deep ensembles, with patient-level bootstrap intervals for all paired differences excluding zero. Ablations show that both the open-loop training objective and anchoring the forecast at the remembered value are needed. We report the limits openly: the margins over the strongest baseline are small, the model does not continue trends for individual patients, and all results come from one dataset.
+
+We believe the work suits the journal's readership because it is a computational method for routinely collected clinical data, evaluated with proper scoring rules and calibration, and reproducible: the code, configurations and aggregate results are public and archived on Zenodo (\url{https://doi.org/10.5281/zenodo.25523427}), and a single script regenerates every number, table and figure in the manuscript from the models' predictions.
+
+We confirm that:
+\begin{itemize}
+  \item the manuscript is original, has not been published, and is not under consideration by another journal; a preprint has been posted on Zenodo \authortodo{add the preprint DOI, or delete this clause};
+  \item both authors have read and approved the manuscript and agree to its submission;
+  \item the study uses only publicly available, openly licensed data from PhysioNet, so no additional ethics approval was required;
+  \item the authors have no competing interests, and the work received no specific funding;
+  \item the use of generative AI tools is declared in the manuscript, as required by the journal's policy.
+\end{itemize}
+
+The submission includes the manuscript, a supplementary file (per-variable results, bootstrap intervals, hyperparameters, the trend analysis, implementation details, and a disclosure of how the test set was used during development) and the highlights.
+
+Thank you for considering our manuscript.
+
+\closing{Sincerely,}
+
+\end{letter}
+\end{document}
