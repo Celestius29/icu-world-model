@@ -3,9 +3,9 @@
 Limits checked (Computer Methods and Programs in Biomedicine, Elsevier):
 structured abstract of at most 350 words with the four required headings,
 1-7 keywords, 3-5 highlights of at most 85 characters each, at most 50
-references. Also reports an approximate main-text word count (Introduction to
-Conclusion, without tables, figures, equations and declarations), because the
-journal's word limit for full articles has not been confirmed from the guide.
+references, and an approximate main-text word count (Introduction to
+Conclusion, without tables, figures, equations and declarations) against the
+3,500-word guideline for original research articles.
 
 Usage: python scripts/check_cmpb.py
 """
@@ -76,7 +76,9 @@ def main():
 
     body = tex[tex.index(r"\section{Introduction}"):tex.index(r"\section*{Data and code availability}")]
     n_body = len(words(plain(strip_floats(body), macros)))
-    print(f"main text: about {n_body} words (Introduction to Conclusion; limit not yet confirmed)")
+    print(f"main text: about {n_body} words (Introduction to Conclusion; limit 3500)")
+    if n_body > 3500:
+        problems.append("main-text length")
 
     if problems:
         print("FAILED:", ", ".join(problems))

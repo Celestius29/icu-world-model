@@ -7,6 +7,8 @@
 \usepackage{newtxmath}
 \usepackage{microtype}
 \usepackage{amsmath,bm}
+\newcommand{\vx}{\bm{x}}
+\newcommand{\vm}{\bm{m}}
 \usepackage{booktabs}
 \usepackage{adjustbox}
 \usepackage[dvipsnames]{xcolor}
@@ -100,5 +102,26 @@ Observation memory in the RSSM & MAE & \AuditMemValMae & \AuditLatentValMae \\
 
 \vspace{3pt}{\footnotesize For reference, LOCF has validation macro MAE \AuditLocfValMae.}
 \end{table}
+
+
+\section{Trends in the context window}
+\label{sec:trends}
+The memory stores a level, not a direction, so we asked how the models behave when a variable is changing. We grouped each (patient, variable) pair with at least four observations in hours 0--23 by the least-squares slope of those observations into falling, stable and rising, with thresholds at the tertiles of the validation set; \TrendNVars{} variables, mostly vitals, have enough such pairs (Table~\ref{tab:trends}). On average, trends in the context do not continue. Relative to the last observed value, future values for rising patients are \TrRisingChg{} (normalised units) and for falling patients \TrFallingChg: part of a short-term trend reverses, as expected for noisy hourly measurements of patients under treatment. Persistence therefore does worst on trending patients (LOCF MAE \TrRisingLocfMae{} rising, \TrStableLocfMae{} stable). The learned models anticipate most of the reversal: the mean residual (observed minus forecast mean) of the memory RSSM is \TrRisingRssmRes{} for rising and \TrFallingRssmRes{} for falling patients, against \TrRisingTransformerEnsRes{} and \TrFallingTransformerEnsRes{} for the Transformer ensemble and \TrRisingDeeparRes{} and \TrFallingDeeparRes{} for the DeepAR-style model. The memory RSSM has the lowest MAE in all three groups (\TrRisingRssmMae, \TrStableRssmMae, \TrFallingRssmMae), but every model is less accurate on trending than on stable patients. These averages hide individual patients whose trend does continue, as in Figure~3 of the article; the population-level tendency to revert gives a model little incentive to extrapolate, and none of the models we tested distinguishes those patients.
+
+\begin{table}[h]
+\centering
+\caption{Test error by context-window trend (\TrendNVars{} variables with enough context observations; macro over variables). Change is the mean of $y-v$, the held-out value minus the last context value. Residual is the mean of $y-\hat y$ and is positive when forecasts are too low.}
+\label{tab:trends}
+\small\setlength{\tabcolsep}{3.5pt}
+\begin{adjustbox}{max width=\linewidth}\input{tables/trends.tex}\end{adjustbox}
+\end{table}
+
+\section{Implementation details}
+\label{sec:details}
+\paragraph{Preprocessing.}
+Observations are placed into 48 hourly bins. Within an hour we take the mean, except that urine output is summed and mechanical ventilation becomes a 0/1 indicator. Values that are physiologically impossible are set to missing, and we never try to correct them. Examples are zero blood pressure or heart rate, temperature outside $[25, 45]$\,$^\circ$C (\TempRemoved{} values; the raw data go down to \TempRawMin), and pH outside $[6.5, 8.0]$ (\PhRemoved{} values). The largest raw pH value is \PhRawMax; \PhAboveFourteen{} recorded values exceed 14 and are most likely pH 7.35-style entries with a missing decimal point, but because the intended value cannot be confirmed we drop them rather than rescale them. All rules live in one configuration file, and the number of values each rule removes is logged. After cleaning, \MissingAllPct\% of hourly cells are missing: \MissingHrPct\% for heart rate and \MissingCholPct\% for cholesterol. We apply $\log(1{+}x)$ to heavy-tailed labs and z-score each variable with statistics from observed training cells only. For each hour a model receives the normalised value (0 if missing), the mask $m_{t,d}$ and the hours since that variable was last observed, $\delta_{t,d}$.
+
+\paragraph{Baselines.}
+\emph{Mean} predicts the training mean and variance of each variable over the forecast window. \emph{LOCF} predicts the last value seen in hours 0--23, or the mean if there is none; its variance for each horizon comes from training residuals, shrunk toward a pooled variance for the variable (pseudo-count 30). \emph{GRU} is a 2-layer GRU over $[\vx\odot\vm,\vm,\bm{\delta}]$ whose initial state comes from the static features, followed by a direct head that outputs all 24 Gaussian steps at once. \emph{GRU-D} replaces that recurrent encoder with a GRU-D cell (learned input decay toward the training mean and hidden-state decay, both driven by $\bm{\delta}$) and keeps everything else, so the comparison isolates the decay mechanism. \emph{Transformer} has a 2-layer encoder over 24 hourly tokens plus a static token and a 2-layer decoder with 24 learned horizon queries. \emph{mTAN} follows the multi-time attention network: per-variable masked attention from 24 reference times to the observed context times, a bidirectional GRU over the reference points, and time attention from each forecast hour to the encoder states. The \emph{DeepAR-style} model is an autoregressive GRU trained one step ahead; missing inputs are replaced by samples from its own predictions (with their mask flag left at 0), and forecasts are 100 sampled rollouts scored as a mixture, exactly like the RSSM. All neural baselines receive a \emph{persistence skip}: the last value, flag and age of each target, with the mean predicted as an offset from the last value. On validation, removing this skip raised the GRU's macro MAE from \AuditGruSkipMae{} to \AuditGruNoSkipMae, worse than LOCF (\AuditLocfValMae). \emph{Deep ensembles} average the Gaussian forecasts of the five GRU or five Transformer seeds into an equally weighted mixture.
 
 \end{document}
