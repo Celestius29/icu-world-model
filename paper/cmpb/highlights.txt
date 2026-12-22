@@ -1,0 +1,7 @@
+Highlights
+
+- Latent-only state-space models lose rarely measured ICU lab values over time
+- An observation memory keeps each variable's last value, flag and age in the state
+- The memory model has the lowest MAE, NLL and CRPS of all compared forecasters
+- Open-loop training and anchoring at the remembered value are both required
+- Forecasting patients whose vital signs keep changing remains an open problem

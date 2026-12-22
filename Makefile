@@ -1,7 +1,7 @@
 # Reproduction targets. On Windows without make, run the python commands directly.
 PY ?= python
 
-.PHONY: verify test queue-phase0 tables
+.PHONY: verify test queue-phase0 tables cmpb
 
 # Recompute all metrics from saved predictions, rebuild tables and paper assets (CPU only)
 verify:
@@ -17,3 +17,8 @@ queue-phase0:
 tables:
 	$(PY) scripts/make_table.py --split test
 	$(PY) scripts/make_paper_assets.py
+
+# Journal version (Computer Methods and Programs in Biomedicine); needs tectonic on PATH
+cmpb:
+	cd paper/cmpb && tectonic -X compile main.tex
+	$(PY) scripts/check_cmpb.py
