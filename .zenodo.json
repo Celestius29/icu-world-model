@@ -1,0 +1,37 @@
+{
+  "title": "icu-world-model: Observation-memory state-space world model for probabilistic forecasting of irregular ICU time series (code and results)",
+  "upload_type": "software",
+  "version": "0.2.0",
+  "creators": [
+    {
+      "name": "Mitra, Nilanjan",
+      "affiliation": "Defence Institute of Advanced Technology (DIAT), Pune, India"
+    }
+  ],
+  "contributors": [
+    {
+      "name": "Dhavale, Sunita",
+      "affiliation": "Defence Institute of Advanced Technology (DIAT), Pune, India",
+      "type": "Supervisor"
+    }
+  ],
+  "description": "<p>Code accompanying the paper <em>Remembering What Was Measured: An Observation-Memory State-Space World Model for Probabilistic Forecasting of Irregular ICU Time Series</em>.</p><p>The repository implements a recurrent state-space model (RSSM) with an explicit observation memory (last observed value, availability flag and age per variable) for probabilistic 24-hour forecasting on the PhysioNet/CinC Challenge 2012 ICU data. It contains the preprocessing pipeline with documented cleaning rules, the RSSM and all baselines (LOCF, GRU, GRU-D, Transformer, mTAN-style, DeepAR-style, deep ensembles), crash-safe training and evaluation, patient-level bootstrap analysis, the ablations, and scripts that regenerate every table, figure and number in the paper from saved predictions (scripts/verify.py).</p><p>The PhysioNet 2012 data are not included; they are available from PhysioNet (https://physionet.org/content/challenge-2012/).</p>",
+  "keywords": [
+    "world models",
+    "state-space models",
+    "RSSM",
+    "probabilistic forecasting",
+    "clinical time series",
+    "irregular sampling",
+    "intensive care unit",
+    "PhysioNet 2012"
+  ],
+  "license": "MIT",
+  "related_identifiers": [
+    {
+      "identifier": "https://physionet.org/content/challenge-2012/",
+      "relation": "references",
+      "resource_type": "dataset"
+    }
+  ]
+}

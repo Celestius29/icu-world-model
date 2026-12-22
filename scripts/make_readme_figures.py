@@ -6,6 +6,7 @@ Only aggregate statistics are plotted from the data (observation rates); the exa
 forecast panels are copied from results/plots/.
 """
 import argparse
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -13,6 +14,7 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+import matplotlib.ticker  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
@@ -208,6 +210,58 @@ def fig_mortality(mort: pd.DataFrame, out: Path):
     plt.close(fig)
 
 
+def _forest(ax, rows, title, ref_label):
+    """rows: list of (label, diff, lo, hi, highlight). Horizontal interval plot around zero."""
+    y = np.arange(len(rows))[::-1]
+    for yi, (lab, d, lo, hi, hl) in zip(y, rows):
+        c = ACCENT if hl else INK2
+        ax.plot([lo, hi], [yi, yi], color=c, lw=1.6, solid_capstyle="butt")
+        ax.plot([d], [yi], "o", ms=4, color=c)
+    ax.axvline(0, color=MUTED, lw=0.8, ls="--")
+    ax.set_yticks(y)
+    ax.set_yticklabels([r[0] for r in rows])
+    ax.set_title(title, fontsize=9, color=INK, loc="left")
+    ax.grid(True, axis="x", color=GRID, lw=0.5)
+    ax.tick_params(labelsize=7.5)
+    ax.set_xlabel(ref_label, fontsize=7.5, color=INK2)
+    ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(5))
+
+
+def fig_paired(analysis: dict, out: Path):
+    """Paired test differences, memory RSSM minus each model, with 95% patient-bootstrap intervals."""
+    pv = analysis["bootstrap"]["paired_vs_rssm"]
+    models = [m for m in mpa.ORDER if m in pv]
+    fig, axes = plt.subplots(1, 3, figsize=(11, 3.1))
+    for ax, k, lab in zip(axes, ["mae", "nll", "crps"], ["MAE", "NLL", "CRPS"]):
+        rows = [(mpa.NAMES[m], pv[m][k]["diff"], *pv[m][k]["ci95"], m == "transformer_ens") for m in models]
+        _forest(ax, rows, f"{lab}: memory RSSM minus model", "negative favours the memory RSSM")
+        if ax is not axes[0]:
+            ax.set_yticklabels([])
+    fig.suptitle(f"Paired differences on the test set, 95% patient-bootstrap intervals "
+                 f"({analysis['bootstrap']['n_boot']} replicates)", fontsize=9, color=INK2, x=0.01, ha="left")
+    fig.tight_layout()
+    fig.savefig(out / "paired_differences.png", dpi=DPI)
+    plt.close(fig)
+
+
+def fig_ablations(abl: dict, out: Path):
+    """Ablations: variant minus main model on test, with 95% patient-bootstrap intervals."""
+    names = {"abl_no_open": "No open-loop loss", "abl_input_only": "Memory as decoder input only"}
+    pv = abl["paired_vs_rssm_test"]
+    fig, axes = plt.subplots(1, 3, figsize=(11, 1.9))
+    for ax, k, lab in zip(axes, ["mae", "nll", "sparse_mae"], ["MAE", "NLL", "Sparse-lab MAE"]):
+        rows = [(names[v], pv[v][k]["diff"], *pv[v][k]["ci95"], False) for v in names]
+        _forest(ax, rows, f"{lab}: variant minus main model", "positive = removing the component hurts")
+        ax.set_xlim(left=min(0, ax.get_xlim()[0]))
+        if ax is not axes[0]:
+            ax.set_yticklabels([])
+    fig.suptitle(f"Ablations on the test set (seeds {', '.join(map(str, abl['seeds']))}), "
+                 f"95% patient-bootstrap intervals", fontsize=9, color=INK2, x=0.01, ha="left")
+    fig.tight_layout()
+    fig.savefig(out / "ablations.png", dpi=DPI)
+    plt.close(fig)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--results", default="results")
@@ -226,6 +280,11 @@ def main():
     fig_missingness(Path(args.data), out)
     fig_headline(summary, out)
     fig_mortality(mort, out)
+    ana, abl = res / "analysis" / "paper_analysis.json", res / "analysis" / "ablations.json"
+    if ana.exists():
+        fig_paired(json.loads(ana.read_text()), out)
+    if abl.exists():
+        fig_ablations(json.loads(abl.read_text()), out)
     mpa.fig_horizon(byh, out, ext="png", dpi=DPI)
     mpa.fig_per_variable(byvar, out, ext="png", dpi=DPI)
     mpa.fig_calibration(summary, out, ext="png", dpi=DPI)

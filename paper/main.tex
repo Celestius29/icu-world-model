@@ -74,7 +74,8 @@
 \title{Remembering What Was Measured: An Observation-Memory State-Space World Model for Probabilistic Forecasting of Irregular ICU Time Series}
 
 \author{%
-  {\large\bfseries Nilanjan Mitra}\\[2pt]
+  {\large\bfseries Nilanjan Mitra \quad Sunita Dhavale}\\[2pt]
+  Defence Institute of Advanced Technology (DIAT), Pune, India\\[2pt]
   \texttt{nilanjanm29@gmail.com}\\[4pt]
   {\small Preprint, version 2, December 2026}%
 }
@@ -362,6 +363,7 @@ The improvement is not uniform. The memory preserves patient-specific levels; an
   \item \emph{Ablations.} The open-loop objective and the anchored decoder were ablated with three seeds each; the memory's age and flag components and the number of training rollouts $K$ were not.
   \item \emph{Uncertainty over parameters.} Each RSSM run gives one set of weights; seeds and the patient bootstrap describe variability but are not a model of epistemic uncertainty. Ensembles of RSSMs are a natural next step.
   \item \emph{No treatment modelling.} The forecasts are not counterfactual. The code accepts an action input such as mechanical ventilation, but we have not evaluated it, and any counterfactual use would need causal assumptions that observational ICU data cannot guarantee~\cite{schulam2017counterfactual}.
+  \item \emph{Test-set exposure during development.} Early in development, models were scored on the test set as soon as they were trained, and three design decisions were made while those scores were visible: the persistence skip in the neural baselines, the shrinkage of LOCF's variances and the observation memory itself. No hyperparameter or checkpoint was selected on test data. We later re-checked all three decisions on the validation set alone, where each holds by a wide margin (validation macro MAE \AuditMemValMae{} with the memory against \AuditLatentValMae{} without it; GRU \AuditGruSkipMae{} with the persistence skip against \AuditGruNoSkipMae{} without it; LOCF NLL \AuditLocfShrinkNll{} with shrinkage against \AuditLocfNoShrinkNll{} without it), so validation-only selection would have made the same choices. All later selection, including the ablations, used validation data only. The repository's audit document (\texttt{docs/audit.md}) gives the full history.
   \item \emph{Mortality.} The probe is a representation analysis on one dataset, not a clinical validation.
 \end{itemize}
 

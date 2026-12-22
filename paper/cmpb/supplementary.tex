@@ -1,0 +1,104 @@
+\documentclass[11pt]{article}
+% Supplementary material for the CMPB journal version (main.tex). Shares the
+% generated tables and numbers with the paper; built with: tectonic -X compile supplementary.tex
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext}
+\usepackage{newtxmath}
+\usepackage{microtype}
+\usepackage{amsmath,bm}
+\usepackage{booktabs}
+\usepackage{adjustbox}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[font=small,labelfont=bf,skip=5pt]{caption}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=black,urlcolor=black]{hyperref}
+\makeatletter\def\input@path{{../}}\makeatother
+\input{tables/numbers.tex}
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thetable}{S\arabic{table}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+
+\title{Supplementary material for\\[4pt] \large Remembering What Was Measured: An Observation-Memory State-Space World Model for Probabilistic Forecasting of Irregular ICU Time Series}
+\author{Nilanjan Mitra and Sunita Dhavale\\[2pt] \small Defence Institute of Advanced Technology (DIAT), Pune, India}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Per-variable results}
+\label{app:pervar}
+\begin{center}
+\captionof{table}{Test MAE per variable (normalised units, 5-seed means; LOCF is deterministic, the Transformer ensemble has 5 members). Best per row in bold. ``Test cells'' is the number of observed test cells in hours 25--48 on which the row is computed; differences on variables with few cells are unreliable. The last column gives the memory RSSM's MAE in original units.}
+\label{tab:pervar}
+\small\setlength{\tabcolsep}{4.5pt}
+\begin{adjustbox}{max width=\linewidth}\begin{adjustbox}{max width=\linewidth}\input{tables/per_variable.tex}\end{adjustbox}\end{adjustbox}
+\end{center}
+
+\clearpage
+\section{Bootstrap intervals}
+\label{app:bootstrap}
+\begin{center}
+\captionof{table}{Seed-averaged macro metrics on the test set with 95\% patient-bootstrap intervals (\NBoot{} replicates).}
+\label{tab:bootstrap}
+\small\setlength{\tabcolsep}{4pt}
+\begin{adjustbox}{max width=\linewidth}\begin{adjustbox}{max width=\linewidth}\input{tables/bootstrap.tex}\end{adjustbox}\end{adjustbox}
+\end{center}
+
+\section{Hyperparameters}
+\label{app:hparams}
+\begin{center}
+\captionof{table}{Architecture and training settings of the learned forecasters (read from the configuration files). All use AdamW with weight decay $10^{-4}$ and a constant learning rate, and stop early on a validation forecast NLL.}
+\label{tab:hparams_baselines}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{adjustbox}{max width=\linewidth}\begin{adjustbox}{max width=\linewidth}\input{tables/hparams_baselines.tex}\end{adjustbox}\end{adjustbox}
+\end{center}
+
+\begin{center}
+\captionof{table}{RSSM hyperparameters, shared by both variants.}
+\label{tab:hparams}
+\small
+\begin{adjustbox}{max width=\linewidth}\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}ll@{}}
+\toprule
+Deterministic / stochastic state size & 128 / 32 \\
+Hidden and embedding width & 128 \\
+KL weight $\beta$, warm-up & 1.0, linear over 10 epochs \\
+Free nats per step $\nu$; KL balance $\alpha$ & 1.0; 0.8 \\
+Open-loop weight $\lambda$; rollouts $K$ (train / val / test) & 1.0; 4 / 16 / 100 \\
+Optimiser & AdamW, lr $10^{-3}$, weight decay $10^{-4}$, batch 64 \\
+Gradient clipping; max epochs; patience & 10; 150; 15 \\
+\bottomrule
+\end{tabular}\end{adjustbox}\end{adjustbox}
+\end{center}
+
+
+\section{Test-set exposure during development}
+\label{sec:exposure}
+In the first version of the workflow, every model was scored on both the validation and the test set as soon as it was trained, and the project notes reported test results next to the design decisions. Three design decisions were made while test results were visible:
+\begin{enumerate}
+  \item the persistence skip (last value, flag and age of each target, with the mean predicted as an offset from the last value) in the neural baselines, added after the GRU without it was less accurate than LOCF;
+  \item the shrinkage of LOCF's per-horizon variances toward a pooled variance for each variable, added because rare laboratory variables gave near-zero variances and a very large NLL;
+  \item the observation memory in the RSSM, added after the latent-only RSSM was two to three times less accurate than LOCF on sparse laboratory values.
+\end{enumerate}
+No hyperparameter was tuned on the test set and no checkpoint was selected with test data; each decision was a structural fix to a visible failure. Because the failures were seen on the test set, however, selection on the test set cannot be ruled out. We therefore re-evaluated each decision on the validation set alone (Table~\ref{tab:recheck}). All three hold by margins far larger than the variation between seeds, so validation-only selection would have made the same choices. From that point on, the test set was used only for final evaluation, and every later decision, including the ablations, used validation data only. The repository's audit document (\texttt{docs/audit.md}) records the full history with the corresponding commits, and the re-check runs are reproduced by its configuration files.
+
+\begin{table}[h]
+\centering
+\caption{Validation-only re-check of the decisions made while test results were visible (macro averages over the 36 targets, validation set).}
+\label{tab:recheck}
+\small
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Decision & Metric & With & Without \\
+\midrule
+Persistence skip in the GRU & MAE & \AuditGruSkipMae & \AuditGruNoSkipMae \\
+Shrinkage of LOCF variances & NLL & \AuditLocfShrinkNll & \AuditLocfNoShrinkNll \\
+Observation memory in the RSSM & MAE & \AuditMemValMae & \AuditLatentValMae \\
+\bottomrule
+\end{tabular}
+
+\vspace{3pt}{\footnotesize For reference, LOCF has validation macro MAE \AuditLocfValMae.}
+\end{table}
+
+\end{document}

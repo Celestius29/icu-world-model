@@ -2,12 +2,26 @@ cff-version: 1.2.0
 message: "If you use this code, please cite it as below."
 title: "Remembering What Was Measured: An Observation-Memory State-Space World Model for Probabilistic Forecasting of Irregular ICU Time Series"
 authors:
-  - given-names: Nilanjan
+  - family-names: Mitra
+    given-names: Nilanjan
     email: nilanjanm29@gmail.com
+    affiliation: "Defence Institute of Advanced Technology (DIAT), Pune, India"
     alias: Celestius29
 type: software
 license: MIT
 repository-code: "https://github.com/Celestius29/icu-world-model"
-version: 0.1.0
-date-released: 2026-11-29
+version: 0.2.0
+date-released: 2026-12-22
 keywords: [world models, state-space models, RSSM, probabilistic forecasting, ICU, PhysioNet, irregular time series]
+preferred-citation:
+  type: article
+  title: "Remembering What Was Measured: An Observation-Memory State-Space World Model for Probabilistic Forecasting of Irregular ICU Time Series"
+  authors:
+    - family-names: Mitra
+      given-names: Nilanjan
+      affiliation: "Defence Institute of Advanced Technology (DIAT), Pune, India"
+    - family-names: Dhavale
+      given-names: Sunita
+      affiliation: "Defence Institute of Advanced Technology (DIAT), Pune, India"
+  year: 2026
+  status: preprint

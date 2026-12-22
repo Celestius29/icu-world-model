@@ -58,8 +58,11 @@
 
 \author[aff1]{Nilanjan Mitra\corref{cor1}}
 \ead{nilanjanm29@gmail.com}
+\author[aff1]{Sunita Dhavale}
 \cortext[cor1]{Corresponding author.}
-\affiliation[aff1]{organization={[AFFILIATION TO BE ADDED]}}
+\affiliation[aff1]{organization={Defence Institute of Advanced Technology (DIAT)},
+            city={Pune},
+            country={India}}
 
 \begin{abstract}
 \noindent\textit{Background and Objective:} Recurrent state-space models (RSSMs) learn a latent patient state that observations update and that can be rolled forward without them, which suits forecasting patient trajectories. In intensive care data, however, many variables are measured rarely, and it is unclear whether a learned latent state retains a value measured once, many hours earlier. We examine this limitation and a change to the state that addresses it.
@@ -232,10 +235,10 @@ The training loss is $\mathcal{L}=\mathcal{L}_{\text{ELBO}}+\lambda\,\mathcal{L}
 \emph{Mean} predicts the training mean and variance of each variable over the forecast window. \emph{LOCF} predicts the last value seen in hours 0--23, or the mean if there is none; its variance for each horizon comes from training residuals, shrunk toward a pooled variance for the variable (pseudo-count 30). \emph{GRU}~\cite{cho2014gru} is a 2-layer GRU over $[\vx\odot\vm,\vm,\bm{\delta}]$ whose initial state comes from the static features, followed by a direct head that outputs all 24 Gaussian steps at once. \emph{GRU-D}~\cite{che2018grud} replaces that recurrent encoder with a GRU-D cell (learned input decay toward the training mean and hidden-state decay, both driven by $\bm{\delta}$) and keeps everything else, so the comparison isolates the decay mechanism. \emph{Transformer}~\cite{vaswani2017attention} has a 2-layer encoder over 24 hourly tokens plus a static token and a 2-layer decoder with 24 learned horizon queries. \emph{mTAN} follows the multi-time attention network~\cite{shukla2021mtan}: per-variable masked attention from 24 reference times to the observed context times, a bidirectional GRU over the reference points, and time attention from each forecast hour to the encoder states. The \emph{DeepAR-style} model~\cite{salinas2020deepar} is an autoregressive GRU trained one step ahead; missing inputs are replaced by samples from its own predictions (with their mask flag left at 0), and forecasts are 100 sampled rollouts scored as a mixture, exactly like the RSSM. All neural baselines receive a \emph{persistence skip}: the last value, flag and age of each target, with the mean predicted as an offset from the last value. On validation, removing this skip raised the GRU's macro MAE from \AuditGruSkipMae{} to \AuditGruNoSkipMae, worse than LOCF (\AuditLocfValMae). \emph{Deep ensembles}~\cite{lakshminarayanan2017ensembles} average the Gaussian forecasts of the five GRU or five Transformer seeds into an equally weighted mixture. \emph{RSSM (latent only)} is our model without the memory.
 
 \paragraph{Training.}
-All neural models use AdamW~\cite{loshchilov2019adamw} with weight decay $10^{-4}$, batch size 64 and gradient clipping, and stop early on a validation forecast NLL (patience 10 for the baselines, 15 for the RSSMs). The RSSMs and DeepAR-style model stop on the open-loop mixture NLL with 16 rollouts. Baseline settings were not tuned: GRU-D, mTAN and the DeepAR-style model reuse the GRU's optimiser settings. Appendix~\ref{app:hparams} lists the architecture and training settings of every model; the RSSM has \ParamsRssm{} parameters against \ParamsGru{} for the GRU and \ParamsTransformer{} for the Transformer. Every learned model is trained with seeds 0--4. One RSSM epoch takes about \RssmEpochSec\,s on a laptop GPU (RTX 5070).
+All neural models use AdamW~\cite{loshchilov2019adamw} with weight decay $10^{-4}$, batch size 64 and gradient clipping, and stop early on a validation forecast NLL (patience 10 for the baselines, 15 for the RSSMs). The RSSMs and DeepAR-style model stop on the open-loop mixture NLL with 16 rollouts. Baseline settings were not tuned: GRU-D, mTAN and the DeepAR-style model reuse the GRU's optimiser settings. Supplementary Section~S3 lists the architecture and training settings of every model; the RSSM has \ParamsRssm{} parameters against \ParamsGru{} for the GRU and \ParamsTransformer{} for the Transformer. Every learned model is trained with seeds 0--4. One RSSM epoch takes about \RssmEpochSec\,s on a laptop GPU (RTX 5070).
 
 \paragraph{Metrics and uncertainty.}
-All metrics use the observed target cells of hours 25--48, in normalised units: MAE, RMSE, Gaussian NLL (the exact mixture NLL for mixtures), CRPS (closed form for Gaussians, from samples for mixtures~\cite{gneiting2007scoring}), and the empirical coverage of the central 50\% and 90\% intervals. A \emph{macro} average first averages within each variable and then across the 36 variables, so that every variable counts equally; a \emph{micro} average pools all observed cells and is dominated by dense vitals. Tables report the mean and standard deviation over seeds, which reflect training variability. To quantify uncertainty over the test population, we also resample test patients with replacement (\NBoot{} replicates) and report 95\% percentile intervals of the seed-averaged macro metrics, with paired differences computed on the same replicates.
+All metrics use the observed target cells of hours 25--48, in normalised units: MAE, RMSE, Gaussian NLL (the exact mixture NLL for mixtures), CRPS (closed form for Gaussians, from samples for mixtures~\cite{gneiting2007scoring}), and the empirical coverage of the central 50\% and 90\% intervals. A \emph{macro} average first averages within each variable and then across the 36 variables, so that every variable counts equally; a \emph{micro} average pools all observed cells and is dominated by dense vitals. Tables report the mean and standard deviation over seeds, which reflect training variability. To quantify uncertainty over the test population, we also resample test patients with replacement (\NBoot{} replicates) and report 95\% percentile intervals of the seed-averaged macro metrics (Supplementary Table~S2), with paired differences computed on the same replicates.
 
 \paragraph{Mortality probe.}
 For each RSSM we freeze the trained model, filter hours 0--23 and take the state after hour 23. The \emph{latent} representation is $[\vh_{23}, \bm{\mu}^q_{23}]$ (160 dimensions); the \emph{full} representation adds the memory $[\bm{v}_{23},\bm{b}_{23},\bm{\tau}_{23}/48]$ for the 36 targets (268 dimensions in total). Features are standardised with training statistics, and an $\ell_2$-regularised logistic regression is fitted on the training patients, with the regularisation strength chosen from $\{10^{-3},\dots,10\}$ by validation AUROC. The comparison is a 1-layer GRU classifier trained end-to-end on hours 0--23 of the same training patients and early-stopped on the same validation patients. This is a probe of what the representation contains, not a clinical prediction model.
@@ -287,7 +290,7 @@ The observation-memory RSSM has the lowest macro MAE, NLL and CRPS (Table~\ref{t
 Error grows with the forecast horizon for every model (Figure~\ref{fig:horizon}). Persistence degrades fastest, and the latent-only RSSM starts worst but degrades slowly. Among all models in Table~\ref{tab:main}, the memory RSSM has the lowest micro MAE at \HzRssmBestHours{} of the \HzNHours{} forecast hours; the exceptions are hours \HzRssmNotBestHours. At the first forecast hour the \HzHourOneBestName{} is lowest (\HzHourOneBest{} against \HzHourOneRssm).
 
 \paragraph{Sparse variables.}
-The latent-only RSSM is competitive on frequently sampled vitals, but on sparse labs it is two to three times less accurate than LOCF (Figure~\ref{fig:pervar}): creatinine \PvCreatinineRssmLatent{} against \PvCreatinineLocf, platelets \PvPlateletsRssmLatent{} against \PvPlateletsLocf, and bilirubin \PvBilirubinRssmLatent{} against \PvBilirubinLocf{} (5-seed means). With the memory these become \PvCreatinineRssm, \PvPlateletsRssm{} and \PvBilirubinRssm, comparable to or better than persistence. On the dense vitals in Figure~\ref{fig:pervar} the memory model is at most \DenseMaxWorse{} worse than the latent-only one (\DenseMaxWorseVar), and it is better on temperature (by \TempGain) and glucose (by \GlucoseGain). Against the \BestMaeName, the memory RSSM has equal or lower MAE on \NVarsBeatBest{} of the 36 variables. The exceptions are \ExceptVars. Three of these are sparse labs, so on sparse labs the memory brings the RSSM level with the strongest baselines rather than ahead of them; its sparse-lab advantage over the ensemble is small (Table~\ref{tab:paired}). Per-variable comparisons for the rarest labs rest on few cells: cholesterol has \CellsCholesterol{} observed test cells from \PatientsCholesterol{} patients, troponin~I \CellsTroponini{} cells and troponin~T \CellsTroponint{} (Appendix~\ref{app:pervar}). Differences on these variables should not be read as reliable, and because the macro average weights them equally with heart rate, they add noise to the macro metrics.
+The latent-only RSSM is competitive on frequently sampled vitals, but on sparse labs it is two to three times less accurate than LOCF (Figure~\ref{fig:pervar}): creatinine \PvCreatinineRssmLatent{} against \PvCreatinineLocf, platelets \PvPlateletsRssmLatent{} against \PvPlateletsLocf, and bilirubin \PvBilirubinRssmLatent{} against \PvBilirubinLocf{} (5-seed means). With the memory these become \PvCreatinineRssm, \PvPlateletsRssm{} and \PvBilirubinRssm, comparable to or better than persistence. On the dense vitals in Figure~\ref{fig:pervar} the memory model is at most \DenseMaxWorse{} worse than the latent-only one (\DenseMaxWorseVar), and it is better on temperature (by \TempGain) and glucose (by \GlucoseGain). Against the \BestMaeName, the memory RSSM has equal or lower MAE on \NVarsBeatBest{} of the 36 variables. The exceptions are \ExceptVars. Three of these are sparse labs, so on sparse labs the memory brings the RSSM level with the strongest baselines rather than ahead of them; its sparse-lab advantage over the ensemble is small (Table~\ref{tab:paired}). Per-variable comparisons for the rarest labs rest on few cells: cholesterol has \CellsCholesterol{} observed test cells from \PatientsCholesterol{} patients, troponin~I \CellsTroponini{} cells and troponin~T \CellsTroponint{} (Supplementary Table~S1). Differences on these variables should not be read as reliable, and because the macro average weights them equally with heart rate, they add noise to the macro metrics.
 
 \paragraph{Trends in the context window.}
 The memory stores a level, not a direction, so we asked how the models behave when a variable is changing. We grouped each (patient, variable) pair with at least four observations in hours 0--23 by the least-squares slope of those observations into falling, stable and rising, with thresholds at the tertiles of the validation set; \TrendNVars{} variables, mostly vitals, have enough such pairs (Table~\ref{tab:trends}). On average, trends in the context do not continue. Relative to the last observed value, future values for rising patients are \TrRisingChg{} (normalised units) and for falling patients \TrFallingChg: part of a short-term trend reverses, as expected for noisy hourly measurements of patients under treatment. Persistence therefore does worst on trending patients (LOCF MAE \TrRisingLocfMae{} rising, \TrStableLocfMae{} stable). The learned models anticipate most of the reversal: the mean residual (observed minus forecast mean) of the memory RSSM is \TrRisingRssmRes{} for rising and \TrFallingRssmRes{} for falling patients, against \TrRisingTransformerEnsRes{} and \TrFallingTransformerEnsRes{} for the Transformer ensemble and \TrRisingDeeparRes{} and \TrFallingDeeparRes{} for the DeepAR-style model. The memory RSSM has the lowest MAE in all three groups (\TrRisingRssmMae, \TrStableRssmMae, \TrFallingRssmMae), but every model is less accurate on trending than on stable patients. These averages hide individual patients whose trend does continue, as in Figure~\ref{fig:examples}; the population-level tendency to revert gives a model little incentive to extrapolate, and none of the models we tested distinguishes those patients.
@@ -354,6 +357,7 @@ The improvement is not uniform. The memory preserves patient-specific levels; an
   \item \emph{Ablations.} The open-loop objective and the anchored decoder were ablated with three seeds each; the memory's age and flag components and the number of training rollouts $K$ were not.
   \item \emph{Uncertainty over parameters.} Each RSSM run gives one set of weights; seeds and the patient bootstrap describe variability but are not a model of epistemic uncertainty. Ensembles of RSSMs are a natural next step.
   \item \emph{No treatment modelling.} The forecasts are not counterfactual. The code accepts an action input such as mechanical ventilation, but we have not evaluated it, and any counterfactual use would need causal assumptions that observational ICU data cannot guarantee~\cite{schulam2017counterfactual}.
+  \item \emph{Test-set exposure during development.} Early in development, models were scored on the test set as soon as they were trained, and three design decisions were made while those scores were visible: the persistence skip in the neural baselines, the shrinkage of LOCF's variances and the observation memory itself. No hyperparameter or checkpoint was selected on test data. We later re-checked all three decisions on the validation set alone, where each holds by a wide margin (validation macro MAE \AuditMemValMae{} with the memory against \AuditLatentValMae{} without it; GRU \AuditGruSkipMae{} with the persistence skip against \AuditGruNoSkipMae{} without it; LOCF NLL \AuditLocfShrinkNll{} with shrinkage against \AuditLocfNoShrinkNll{} without it), so validation-only selection would have made the same choices. All later selection, including the ablations, used validation data only. Supplementary Section~S4 gives the full history.
   \item \emph{Mortality.} The probe is a representation analysis on one dataset, not a clinical validation.
 \end{itemize}
 
@@ -366,68 +370,21 @@ This study examined the limitations of latent-only recurrent state-space models 
 
 % ================================================================
 \section*{Data and code availability}
-The PhysioNet/CinC Challenge 2012 data are openly available from PhysioNet (\url{https://physionet.org/content/challenge-2012/}). Code, configurations and result files are available at \url{https://github.com/Celestius29/icu-world-model}. The repository contains all preprocessing rules, configurations and seeds. Every number in this paper is generated from saved predictions by scripts in the repository, and a verification script recomputes all metrics and tables from those predictions.
+The PhysioNet/CinC Challenge 2012 data are openly available from PhysioNet (\url{https://physionet.org/content/challenge-2012/}). Code, configurations and result files are available at \url{https://github.com/Celestius29/icu-world-model}. The repository contains all preprocessing rules, configurations and seeds. Supplementary material (per-variable results, bootstrap intervals, hyperparameters and the test-exposure history) accompanies this article. Every number in this paper is generated from saved predictions by scripts in the repository, and a verification script recomputes all metrics and tables from those predictions.
 
 \section*{CRediT authorship contribution statement}
-\textbf{Nilanjan Mitra:} Conceptualization, Methodology, Software, Validation, Formal analysis, Investigation, Data curation, Visualization, Writing -- original draft, Writing -- review \& editing.
+\textbf{Nilanjan Mitra:} Conceptualization, Methodology, Software, Validation, Formal analysis, Investigation, Data curation, Visualization, Writing -- original draft, Writing -- review \& editing. \textbf{Sunita Dhavale:} Supervision.
 
 \section*{Declaration of competing interest}
-The author has no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
 
 \section*{Funding}
-\authortodo{Funding statement to be added}
+This research did not receive any specific grant from funding agencies in the public, commercial, or not-for-profit sectors.
 
 \section*{Declaration of generative AI and AI-assisted technologies in the writing process}
-During the preparation of this work the author used Claude (Anthropic), a large language model, to help with formatting the manuscript and with writing code. After using this tool, the author reviewed and edited the content as needed and takes full responsibility for the content of the published article.
+During the preparation of this work the authors used Claude (Anthropic), a large language model, to help with drafting, editing and formatting the manuscript and with writing code. After using this tool, the authors reviewed and edited the content as needed and take full responsibility for the content of the published article.
 
 \bibliographystyle{elsarticle-num}
 \bibliography{../references}
-
-% ================================================================
-\appendix
-\section{Per-variable results}
-\label{app:pervar}
-\begin{center}
-\captionof{table}{Test MAE per variable (normalised units, 5-seed means; LOCF is deterministic, the Transformer ensemble has 5 members). Best per row in bold. ``Test cells'' is the number of observed test cells in hours 25--48 on which the row is computed; differences on variables with few cells are unreliable. The last column gives the memory RSSM's MAE in original units.}
-\label{tab:pervar}
-\small\setlength{\tabcolsep}{4.5pt}
-\begin{adjustbox}{max width=\linewidth}\input{tables/per_variable.tex}\end{adjustbox}
-\end{center}
-
-\clearpage
-\section{Bootstrap intervals}
-\label{app:bootstrap}
-\begin{center}
-\captionof{table}{Seed-averaged macro metrics on the test set with 95\% patient-bootstrap intervals (\NBoot{} replicates).}
-\label{tab:bootstrap}
-\small\setlength{\tabcolsep}{4pt}
-\begin{adjustbox}{max width=\linewidth}\input{tables/bootstrap.tex}\end{adjustbox}
-\end{center}
-
-\section{Hyperparameters}
-\label{app:hparams}
-\begin{center}
-\captionof{table}{Architecture and training settings of the learned forecasters (read from the configuration files). All use AdamW with weight decay $10^{-4}$ and a constant learning rate, and stop early on a validation forecast NLL.}
-\label{tab:hparams_baselines}
-\scriptsize\setlength{\tabcolsep}{3pt}
-\begin{adjustbox}{max width=\linewidth}\input{tables/hparams_baselines.tex}\end{adjustbox}
-\end{center}
-
-\begin{center}
-\captionof{table}{RSSM hyperparameters, shared by both variants.}
-\label{tab:hparams}
-\small
-\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}ll@{}}
-\toprule
-Deterministic / stochastic state size & 128 / 32 \\
-Hidden and embedding width & 128 \\
-KL weight $\beta$, warm-up & 1.0, linear over 10 epochs \\
-Free nats per step $\nu$; KL balance $\alpha$ & 1.0; 0.8 \\
-Open-loop weight $\lambda$; rollouts $K$ (train / val / test) & 1.0; 4 / 16 / 100 \\
-Optimiser & AdamW, lr $10^{-3}$, weight decay $10^{-4}$, batch 64 \\
-Gradient clipping; max epochs; patience & 10; 150; 15 \\
-\bottomrule
-\end{tabular}\end{adjustbox}
-\end{center}
 
 \end{document}

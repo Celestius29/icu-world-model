@@ -20,5 +20,5 @@ tables:
 
 # Journal version (Computer Methods and Programs in Biomedicine); needs tectonic on PATH
 cmpb:
-	cd paper/cmpb && tectonic -X compile main.tex
+	cd paper/cmpb && tectonic -X compile main.tex && tectonic -X compile supplementary.tex
 	$(PY) scripts/check_cmpb.py
