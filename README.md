@@ -8,7 +8,7 @@
 ![python](https://img.shields.io/badge/python-3.10-blue)
 ![pytorch](https://img.shields.io/badge/PyTorch-2.x-ee4c2c)
 ![license](https://img.shields.io/badge/license-MIT-green)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25523428.svg)](https://doi.org/10.5281/zenodo.25523428)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25523427.svg)](https://doi.org/10.5281/zenodo.25523427)
 
 **[Paper (PDF)](paper/main.pdf)** · [Method](#method) · [Results](#results) · [Reproduce](#reproduce)
 
@@ -380,7 +380,7 @@ runs/, results/     generated, git-ignored
   author = {Mitra, Nilanjan and Dhavale, Sunita},
   year   = {2026},
   url    = {https://github.com/Celestius29/icu-world-model},
-  doi    = {10.5281/zenodo.25523428}
+  doi    = {10.5281/zenodo.25523427}
 }
 ```
 
