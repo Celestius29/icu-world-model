@@ -35,11 +35,19 @@ def build_bbl() -> Path:
 
 def plain_abstract(tex: str) -> str:
     a = re.search(r"\\begin\{abstract\}(.*?)\\end\{abstract\}", tex, re.S).group(1)
+    # expand the generated number macros (\NStays{} -> 8,000) so the text is plain
+    macros = dict(re.findall(r"\\newcommand\{\\(\w+)\}\{(.*)\}\s*$",
+                             (PAPER / "tables" / "numbers.tex").read_text(encoding="utf-8"), re.M))
+    a = re.sub(r"\\(\w+)(\{\})?", lambda m: macros[m.group(1)] if m.group(1) in macros else m.group(0), a)
+    a = a.replace("\\textminus{}", "-").replace("\\textminus", "-")
     for k, v in [(r"\noindent", ""), (r"$\pm$", "+/-"), (r"$\times$", "x"), (r"\%", "%"),
                  ("{,}", ","), ("--", "-")]:
         a = a.replace(k, v)
     a = re.sub(r"\\emph\{([^}]*)\}", r"\1", a)
-    return " ".join(a.split())
+    a = " ".join(a.split())
+    if "\\" in a:
+        raise SystemExit(f"unexpanded LaTeX left in the abstract: {a[a.index(chr(92)):][:40]}")
+    return a
 
 
 def main():
